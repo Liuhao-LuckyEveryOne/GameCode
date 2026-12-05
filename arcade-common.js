@@ -200,6 +200,9 @@ const Arcade = (() => {
      *   进行中，点击整体忽略（短路语义同 canPick），供游戏声明式禁掉对局中切难度——
      *   难度参数（速度/倍率/尺寸等）直接影响对局公平性，局中切换会产生作弊面；
      *   sync 程序化恢复（快照续玩）不受限；缺省不锁定
+     * @param {Function} [o.onLocked] 对局锁定反馈回调 (btn, idx)=>void：lockedDuringPlay
+     *   命中短路时调用（idx 为被点按钮序号），供游戏自定义"局中禁切"的提示演出；
+     *   缺省静默忽略（与旧行为一致）
      * @param {string} [o.activeClass='active'] 高亮类
      * @returns {{sync: Function}} sync(value)：程序化选择（快照恢复/初始化用），按序号或键名
      *   定位按钮→高亮→onChange；不写存档、不发声、不 blur；越界/未知值静默忽略
@@ -231,8 +234,12 @@ const Arcade = (() => {
                 const idx = buttons.indexOf(btn);
                 const key = persist === 'data-diff' ? btn.dataset.diff : null;
                 if (typeof o.canPick === 'function' && !o.canPick(btn, idx, key)) return;
-                // 对局锁定守卫：对局进行中禁切难度（声明式，短路语义同 canPick，缺省不锁定）
-                if (typeof o.lockedDuringPlay === 'function' && o.lockedDuringPlay()) return;
+                // 对局锁定守卫：对局进行中禁切难度（声明式，短路语义同 canPick，缺省不锁定）；
+                // 命中时先调用可选反馈钩子再短路（缺省静默，与旧行为一致）
+                if (typeof o.lockedDuringPlay === 'function' && o.lockedDuringPlay()) {
+                    if (typeof o.onLocked === 'function') o.onLocked(btn, idx);
+                    return;
+                }
                 if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
                 activate(btn);
                 // 持久化所选难度：index 模式存序号裸串（兼容历史存档格式），data-diff 模式存键名
@@ -258,6 +265,26 @@ const Arcade = (() => {
                     target = buttons.find(b => b.dataset.diff === value) || null;
                 }
                 if (target) activate(target);
+            },
+            /**
+             * 切换"对局锁定"视觉态：整组按钮增删 locked 类并更换悬浮提示
+             * （样式由各页面 CSS 定义，类名与库内高亮 active 同模式；调用方在
+             * 游戏状态流转处自行同步，本库不感知游戏状态）
+             * @param {boolean} locked true=对局进行中（整组置灰+光标禁用+悬浮提示更换），
+             *   false=恢复常态（还原原悬浮提示）
+             * @returns {void}
+             */
+            setLockedVisual(locked) {
+                buttons.forEach((b) => {
+                    b.classList.toggle('locked', locked);
+                    if (locked) {
+                        if (!b.dataset.title) b.dataset.title = b.title; // 首次锁定：暂存原悬浮提示
+                        b.title = '对局进行中，暂不可切换';
+                    } else if (b.dataset.title !== undefined) {
+                        b.title = b.dataset.title; // 解锁：还原原悬浮提示
+                        delete b.dataset.title;
+                    }
+                });
             }
         };
     }

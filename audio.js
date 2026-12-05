@@ -439,6 +439,10 @@ const SFX = (() => {
         n1024: { bpm: 92, bassType: 'triangle', leadType: 'sine',
             bass: [87, 0, 131, 0, 147, 0, 117, 0, 87, 0, 131, 0, 110, 0, 98, 0],
             lead: [349, 0, 440, 0, 523, 0, 440, 0, 466, 0, 440, 0, 349, 0, 262, 0] },
+        /** 推箱子：沉稳推进的仓库搬运节拍 */
+        sokoban: { bpm: 96, bassType: 'triangle', leadType: 'triangle',
+            bass: [98, 0, 0, 131, 0, 0, 110, 0, 0, 98, 0, 0, 87, 0, 110, 0],
+            lead: [262, 0, 330, 0, 392, 0, 330, 0, 294, 0, 349, 0, 262, 0, 0, 0] },
         /** 大厅：温馨迎宾的店堂旋律（C-G-Am-F 经典进行，双三角波舒缓流动） */
         lobby: { bpm: 96, bassType: 'triangle', leadType: 'triangle',
             bass: [131, 0, 165, 0, 98, 0, 124, 0, 110, 0, 131, 0, 87, 0, 110, 0],
@@ -889,10 +893,12 @@ const SFX = (() => {
         /** 华容道卡片：古风木质拨弦下滑双音（棋子叩击木盘的温润质感） */
         cardKlotski: () => { tone(520, 0.08, 'triangle', 0.11, 390); tone(390, 0.1, 'triangle', 0.09, 0, 0.09); },
         /** 1024卡片：数字方块滑动上滑音 + 合并确认双击（对应玩法核心动作） */
-        cardN1024: () => { tone(330, 0.09, 'triangle', 0.09, 540); tone(540, 0.06, 'square', 0.09, 0, 0.1); tone(660, 0.08, 'square', 0.07, 0, 0.16); }
+        cardN1024: () => { tone(330, 0.09, 'triangle', 0.09, 540); tone(540, 0.06, 'square', 0.09, 0, 0.1); tone(660, 0.08, 'square', 0.07, 0, 0.16); },
+        /** 推箱子卡片：木箱落槽式低沉叩击双音（箱子推入凹槽的厚实质感） */
+        cardSokoban: () => { tone(200, 0.09, 'triangle', 0.12, 160); tone(320, 0.07, 'square', 0.08, 0, 0.1); }
 
-        // 卡片点击音（tLevelUp/pacReady/pinLaunch/klSelect/n1024Merge）不在本文件定义：
-        // 五键单源定义于对应游戏音效分册（audio-*.js），index.html 补载五款分册后引用。
+        // 卡片点击音（tLevelUp/pacReady/pinLaunch/klSelect/n1024Merge/sbSelect）不在本文件定义：
+        // 六键单源定义于对应游戏音效分册（audio-*.js），index.html 补载六款分册后引用。
         // 历史上此处曾有一套同名占位实现，恒被分册 Object.assign 覆盖成死代码且签名漂移
         // （n1024Merge 占位 (n=32) vs 分册真身 (value, delay)），已删除；跨文件重复定义
         // 由 check.py「音效键唯一」检查项静态报红

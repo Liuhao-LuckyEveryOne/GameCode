@@ -14,7 +14,7 @@
                      消息类型字面量 arcade:*（两者仅允许 arcade-common.js 实现层/定义处
                      与 tests 测试装置白名单；实现层存储裸调仍逐处 try 行级检测，
                      消息字面量一律引用 Arcade.MSG 常量表）
-  6. 游戏入口完整 —— 大厅七张卡片入口与各游戏 html/js 文件一一对应齐全
+  6. 游戏入口完整 —— 大厅八张卡片入口与各游戏 html/js 文件一一对应齐全
   7. 兼容性前缀   —— CSS 前缀敏感属性必须 -webkit- 成对（Safari 兼容），AudioContext 必须带
                      webkitAudioContext 回退（文件级粗检；Firefox/Safari 手测清单见技术文档 §9.4）
   8. 风格红线     —— 松散相等 ==、var 声明、console.log 调试残留零容忍（去噪后行级匹配，
@@ -22,22 +22,22 @@
   9. 分享包一致   —— .trae-html-share-packages 下分享包与源文件逐条目字节一致
                      （缺失/过期/多余/越根均报错；重建命令 tools/sync_packages.py）
   10. 去噪自检    —— strip_js_noise 行级状态机 doctest 回归（转义引号/跨行注释/模板串）
-  11. 成就cat完整 —— 七游戏 ACHIEVEMENTS 数组内凡含 rarity: 的条目必须带 cat: 分类
+  11. 成就cat完整 —— 八游戏 ACHIEVEMENTS 数组内凡含 rarity: 的条目必须带 cat: 分类
                      （成就墙锁定卡按「分类 · 尚未达成」渲染，缺失即显示 undefined）
   12. 入口版本一致 —— 大厅卡片入口 X.html?v= 版本不得落后于同名业务 js 当前版本
                      （只升不降不变量；tools/bump-versions.py 自动同步，本项兜底守护）
-  13. 大厅数据同步 —— index.js 的 ACH_DEFS 成就表与 BEST_DEFS 最高分键表须与七游戏
+  13. 大厅数据同步 —— index.js 的 ACH_DEFS 成就表与 BEST_DEFS 最高分键表须与八游戏
                      js 实际定义一致（成就 id 双向比对 / 存档键 arcade_ach_* 一致 /
-                     最高分键集合比对，klotski 模板拼键按 DIFF_IDS×LAYOUTS 静态展开；
+                     最高分键集合比对，klotski/sokoban 模板拼键静态展开；
                      防游戏侧增删成就或改键后大厅殿堂/角标漏同步）
-  14. 冒烟白盒契约 —— tests/smoke.html 白盒面（S9~S15 七个 *Core 场景）函数体内的
+  14. 冒烟白盒契约 —— tests/smoke.html 白盒面（S9~S15、S23 八个 *Core 场景）函数体内的
                      win.X( 直调与 typeof win.X 守卫（window 内建 dispatchEvent 豁免）
                      必须在对应业务 js 中以顶层 function 声明存在（经典脚本顶层
                      声明自动挂 window，contentWindow 直调依赖该语义）；业务 js
                      重命名/删除这些函数时静态期即红，不等冒烟运行期 TypeError
   15. 全屏选择器契约 —— fullscreen.js 顶部 FIT_SELECTORS / TITLE_SELECTORS 两数组为
                      全屏缩放容器与全屏标题的候选选择器（运行期逐个 querySelector
-                     取首个命中）；本项静态解析两数组字面量，对大厅 + 七游戏页
+                     取首个命中）；本项静态解析两数组字面量，对大厅 + 八游戏页
                      逐一断言至少一条候选可命中（.cls 核对 class 词表 / #id 核对
                      id 属性精确相等 / h1.cls 限定标签名核对 class 词表），页面
                      markup 重构删容器或改类名时静态期即红，不等全屏功能静默失配
@@ -48,7 +48,7 @@
                      路径（reduced-motion 探测口与 fx 门控）与 CRT 开关机音接线
                      （公共库接口 + 大厅/bee/1024 接线点）逐面断言存在，
                      演出接线断裂时静态期即红
-  18. 音效键唯一 —— audio.js 与 audio-*.js 七分册的 SFX 键定义（8 空格缩进
+  18. 音效键唯一 —— audio.js 与 audio-*.js 八分册的 SFX 键定义（8 空格缩进
                      「键名: (」函数值条目）全量比对，跨文件同名键即报红
                      （分册后置挂载静默覆盖同名键，被覆盖方沦为死代码）
 
@@ -126,7 +126,7 @@ LOOSE_EQ_RE = re.compile(r"(?<![=!<>])==(?!=)")
 VAR_DECL_RE = re.compile(r"\bvar\s")
 DEBUG_LOG_RE = re.compile(r"\bconsole\.log\s*\(")
 
-# 大厅七卡片对应的游戏入口（html, js）
+# 大厅八卡片对应的游戏入口（html, js）
 GAMES = [
     ("snake.html", "snake.js"),
     ("tetris.html", "tetris.js"),
@@ -135,9 +135,10 @@ GAMES = [
     ("pinball.html", "pinball.js"),
     ("klotski.html", "klotski.js"),
     ("1024.html", "1024.js"),
+    ("sokoban.html", "sokoban.js"),
 ]
 
-# 游戏页专属公共库（七游戏页必须加载且排在 fullscreen.js 之后、业务 js 之前；
+# 游戏页专属公共库（八游戏页必须加载且排在 fullscreen.js 之后、业务 js 之前；
 # 大厅 index.html 不开成就墙/无进度快照故不在此列）：
 #   ach-common.js —— 成就系统共享层（存档迁移/解锁/成就墙渲染）
 #   snap-common.js —— 进度快照共享层（快照存取管线/触发与失焦接线）
@@ -156,6 +157,7 @@ AUDIO_BUNDLES = {
     "pinball.html": "audio-pinball.js",
     "klotski.html": "audio-klotski.js",
     "1024.html": "audio-1024.js",
+    "sokoban.html": "audio-sokoban.js",
 }
 
 # 检查项 11：成就条目锚与分类字段（在去噪骨架上匹配，键名为标识符不受字符串剥离影响）。
@@ -175,6 +177,7 @@ LAYOUTS_DECL_RE = re.compile(r"\bconst\s+LAYOUTS\s*=\s*\[")
 HIGH_SCORE_LIT_RE = re.compile(r"['\"](\w*(?:HighScore|BestScore))['\"]")
 ACH_KEY_LIT_RE = re.compile(r"['\"](arcade_ach_\w+)['\"]")
 KLOTSKI_KEY_PREFIX_LIT = "'klotskiBest_'"
+SOKOBAN_KEY_PREFIX_LIT = "'sokobanBest_'"
 
 # 检查项 12：YYYYMMDD-N 版本号解析（fullmatch，用于入口/业务 js 版本元组比较）
 VER_NUM_RE = re.compile(r"(\d{8})-(\d+)")
@@ -637,7 +640,7 @@ def check_message_problems(targets):
 
 
 def check_games_problems():
-    """检查项 6：大厅七卡片入口与各游戏 html/js 齐全。
+    """检查项 6：大厅八卡片入口与各游戏 html/js 齐全。
 
     返回:
         失败明细列表（空列表 = 通过）
@@ -795,7 +798,7 @@ def check_ach_cat_problems():
     """检查项 11：成就定义 cat 完整性。
 
     成就墙锁定卡以「分类 · 尚未达成」展示（ach-common.js 渲染契约），成就条目缺
-    cat 字段会在锁定态渲染出「undefined · 尚未达成」。本项做条目级断言：七游戏 js
+    cat 字段会在锁定态渲染出「undefined · 尚未达成」。本项做条目级断言：八游戏 js
     中 ACHIEVEMENTS 变量的数组体内，凡含 rarity: 的顶层 {...} 条目必须同时含 cat:。
     rarity 为成就条目专属锚字段，不依赖各游戏变量命名统一（ACHIEVEMENTS /
     SNAKE_ACHIEVEMENTS / KLOTSKI_ACHIEVEMENTS 并存）；数组体/条目均在去噪骨架上
@@ -1054,8 +1057,43 @@ def _klotski_expected_keys(text, js_name, problems):
     return sorted(expected)
 
 
+def _sokoban_expected_keys(text, js_name, problems):
+    """sokoban 最高分键静态展开：DIFF_IDS × 关卡数（序号自 1 起）。
+
+    sokoban.js 的 bestKey 以 'sokobanBest_' + diffId + '_' + 关卡序号 模板拼键
+    （序号自 1 起，无旧版无序号形态），键名不存在字面量，须按难度 id 表与
+    LAYOUTS 关卡数展开成期望键集合再与大厅 keys 数组比对。
+
+    参数:
+        text: 剥注释后的 sokoban.js 文本
+        js_name: 报告用文件名
+        problems: 失败明细列表（形态漂移类报错原地追加）
+    返回:
+        期望键集合（排序后列表）；形态超出静态解析预期时 None（已报错）
+    """
+    if SOKOBAN_KEY_PREFIX_LIT not in text:
+        problems.append(f"{js_name} bestKey 拼键前缀 {SOKOBAN_KEY_PREFIX_LIT} 未找到"
+                        f"（模板形态漂移，需同步本检查器）")
+        return None
+    diff_m = DIFF_IDS_DECL_RE.search(text)
+    lay_m = LAYOUTS_DECL_RE.search(text)
+    if not diff_m or not lay_m:
+        problems.append(f"{js_name} 未找到 DIFF_IDS/LAYOUTS 声明（形态漂移，需同步本检查器）")
+        return None
+    lay_body = _slice_array_body(text, lay_m.end())
+    if lay_body is None:
+        problems.append(f"{js_name} LAYOUTS 数组未闭合")
+        return None
+    diffs = re.findall(r"['\"](\w+)['\"]", diff_m.group(1))
+    levels = len(_split_top_objects(lay_body))
+    if not diffs or not levels:
+        problems.append(f"{js_name} DIFF_IDS/关卡数提取为空（形态漂移，需同步本检查器）")
+        return None
+    return sorted(f"sokobanBest_{d}_{n}" for d in diffs for n in range(1, levels + 1))
+
+
 def check_lobby_defs_problems():
-    """检查项 13：大厅 ACH_DEFS/BEST_DEFS 与七游戏实际定义同步。
+    """检查项 13：大厅 ACH_DEFS/BEST_DEFS 与八游戏实际定义同步。
 
     大厅成就殿堂（ACH_DEFS：photos 相片表 + 存档键 key）与卡片 BEST 角标
     （BEST_DEFS：各游戏最高分 localStorage 键）是游戏侧定义的镜像拷贝，游戏侧
@@ -1066,7 +1104,8 @@ def check_lobby_defs_problems():
     独有字段，相片表无对应列，其存在性由检查项 11 兜底）；③存档键（游戏侧
     arcade_ach_* 字面量 ↔ 大厅 key 字段）；④最高分键（游戏侧 *HighScore/
     *BestScore 字面量 ↔ 大厅 keys 数组；klotski 模板拼键按 DIFF_IDS ×
-    LAYOUTS 静态展开 18 新键 + 6 旧版布局键核对）。
+    LAYOUTS 静态展开 18 新键 + 6 旧版布局键核对；sokoban 模板拼键按
+    DIFF_IDS × 关卡数静态展开 36 键）。
 
     返回:
         失败明细列表（空列表 = 通过）
@@ -1160,7 +1199,7 @@ def check_lobby_defs_problems():
             else:
                 problems.append(f"index.js ACH_DEFS[{stem}] 缺 key 字段")
 
-        # ④ 最高分键：游戏侧字面量 ↔ 大厅 keys 数组（klotski 静态展开）
+        # ④ 最高分键：游戏侧字面量 ↔ 大厅 keys 数组（klotski/sokoban 静态展开）
         hall_keys = best_defs.get(stem)
         if hall_keys is None:
             problems.append(f"index.js BEST_DEFS 缺少 {stem} 条目（游戏侧最高分读写存在）")
@@ -1169,6 +1208,11 @@ def check_lobby_defs_problems():
             expected = _klotski_expected_keys(text, js_name, problems)
             if expected is not None:
                 _diff_set(problems, "index.js BEST_DEFS[klotski].keys", hall_keys,
+                          f"{js_name} bestKey 展开键集", expected)
+        elif stem == "sokoban":
+            expected = _sokoban_expected_keys(text, js_name, problems)
+            if expected is not None:
+                _diff_set(problems, "index.js BEST_DEFS[sokoban].keys", hall_keys,
                           f"{js_name} bestKey 展开键集", expected)
         else:
             game_lits = set(HIGH_SCORE_LIT_RE.findall(text))
@@ -1181,10 +1225,10 @@ def check_lobby_defs_problems():
 
 
 # ---------- 检查项 14：smoke.html 白盒面契约 ----------
-# S9~S15 七个 *Core 场景经 iframe.contentWindow 直调页内顶层函数断言核心逻辑
+# S9~S15、S23 八个 *Core 场景经 iframe.contentWindow 直调页内顶层函数断言核心逻辑
 # （经典脚本顶层 function 声明自动挂 window）。业务 js 重命名/删除这些函数时
 # 白盒断言要等冒烟运行期 TypeError 才变红——本项把「页内函数存在性」前移到静态期。
-# 抽取范围限定七个场景函数体（S16~S21 的 win.* 属黑盒断言与装置用法，不收编）；
+# 抽取范围限定八个场景函数体（S16~S21 的 win.* 属黑盒断言与装置用法，不收编）；
 # rAF stub 赋值（win.requestAnimationFrame = ...）名称后无括号，调用正则天然不收。
 SMOKE_PATH = ROOT / "tests" / "smoke.html"
 
@@ -1197,6 +1241,7 @@ SMOKE_CORE_SCENES = [
     ("s13_klotskiCore", "klotski.js"),
     ("s14_beeCore", "bee.js"),
     ("s15_snakeCore", "snake.js"),
+    ("s23_sokobanCore", "sokoban.js"),
 ]
 
 # 契约引用收集：win.X( 直调 + typeof win.X 守卫（守卫同样依赖函数存在，一并收编）
@@ -1238,7 +1283,7 @@ def _slice_brace_body(text, decl_end):
 
 
 def check_smoke_whitebox_problems():
-    """检查项 14：smoke.html 白盒面契约——S9~S15 直调/typeof 引用的页内函数
+    """检查项 14：smoke.html 白盒面契约——S9~S15、S23 直调/typeof 引用的页内函数
     须在对应业务 js 中以顶层 function 声明存在。
 
     抽取 smoke.html 内联 <script> 块的去噪骨架，逐白盒场景切函数体收集契约引用
@@ -1337,10 +1382,10 @@ def _fs_selector_hits(html_text, selector):
 
 def check_fs_selectors_problems():
     """检查项 15：fullscreen.js 全屏选择器契约——FIT/TITLE 两组候选选择器
-    在大厅 + 七游戏页 markup 中至少各有一条可静态命中。
+    在大厅 + 八游戏页 markup 中至少各有一条可静态命中。
 
     从 fullscreen.js 源码解析 FIT_SELECTORS / TITLE_SELECTORS 数组字面量，
-    对 index.html 与 GAMES 七页逐一断言：fit 组至少一条命中（存在可缩放容器）、
+    对 index.html 与 GAMES 八页逐一断言：fit 组至少一条命中（存在可缩放容器）、
     title 组至少一条命中（存在全屏标题）。页面删容器/改类名或选择器数组被
     改坏时即报，防止运行期静默失配。
 
@@ -1414,6 +1459,11 @@ DIFF_DOC_SPECS = [
         (r"\b1\.4\b", "A 评级步数比门槛"),
         (r"\b1\.8\b", "B 评级步数比门槛"),
     ], [r"\bRANK_TIERS\b"]),
+    ("sokoban.js", [
+        (r"\b1\.15\b", "S 评级推数比门槛"),
+        (r"\b1\.4\b", "A 评级推数比门槛"),
+        (r"\b1\.8\b", "B 评级推数比门槛"),
+    ], [r"\bRANK_TIERS\b"]),
     ("1024.js", [
         (r"\|\s*(?:简单|普通|困难)\s*\|\s*(\d)\s*[×x]\s*(\d)\s*\|\s*(\d)\s*次", "三档棋盘与撤销次数"),
     ], [r"\bUNDO_LIMITS\b"]),
@@ -1486,13 +1536,13 @@ def check_diff_values_problems():
 # ---------- 检查项 17：演出要素存在性 ----------
 # CRT 全屏切换 / 开关机音 / reduced-motion 演出禁用属「演出类」功能，视觉效果
 # 无法静态验证，但接线与元素存在性可以。本项抓三面存在性：
-# a) 大厅 + 七游戏页均有 #fullscreenToggle 切换元素（fullscreen.js 接线目标）；
+# a) 大厅 + 八游戏页均有 #fullscreenToggle 切换元素（fullscreen.js 接线目标）；
 # b) 共享库探测/门控口：arcade-common.js 探测口、fx.js 演出禁用门控、
 #    fullscreen.js CRT 开关机音接线口；
 # c) CRT 开关机音实际接线页：index.js（大厅）与 bee.js/1024.js（独立打开时
 #    自行接线）——按当前实际代码结构断言，不要求全部游戏页一致。
 STAGE_HTML_SPECS = ["index.html", "snake.html", "tetris.html", "pac.html",
-                    "bee.html", "pinball.html", "klotski.html", "1024.html"]
+                    "bee.html", "pinball.html", "klotski.html", "1024.html", "sokoban.html"]
 STAGE_HTML_ANCHOR = re.compile(r"""\bid\s*=\s*["']fullscreenToggle["']""")
 STAGE_JS_SPECS = [
     ("arcade-common.js", r"\bprefersReducedMotion\b", "reduced-motion 探测口"),
@@ -1523,7 +1573,7 @@ def check_stage_presence_problems():
 
 
 # ---------- 检查项 18：SFX 音效键跨文件唯一 ----------
-# v3.5 音效命名空间化后，audio.js 收敛为「合成引擎 + 通用音 + 大厅音」，七游戏专属
+# v3.5 音效命名空间化后，audio.js 收敛为「合成引擎 + 通用音 + 大厅音」，八游戏专属
 # 音效各自拆分至 audio-<game>.js 分册（Object.assign(SFX, {...}) 后置覆盖挂载）。
 # 若 audio.js 与分册（或分册彼此）出现同名键，后加载者静默覆盖前者，前者沦为
 # 死代码（历史上 audio.js 的 5 个卡片点击音占位实现即因此全部失效且无人察觉）。

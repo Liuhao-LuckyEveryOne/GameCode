@@ -29,8 +29,8 @@
 </head>
 <body>
 <h1>行为测试 · 像素街机厅</h1>
-<div class="sub">离屏 iframe 装载七个游戏页（?behavior=1），收集 arcade:behavior 报文按名归账；另以同源装载附加断言补测音频/结算/pagehide/手柄链路；双通道全部落账或 9 秒超时出结论</div>
-<div id="summary" class="running">进行中…（0/7 上报）</div>
+<div class="sub">离屏 iframe 装载八个游戏页（?behavior=1），收集 arcade:behavior 报文按名归账；另以同源装载附加断言补测音频/结算/pagehide/手柄链路；双通道全部落账或 9 秒超时出结论</div>
+<div id="summary" class="running">进行中…（0/8 上报）</div>
 <ol id="results"></ol>
 <pre id="detail"></pre>
 <details id="raw"><summary>运行详情（BEHAVIOR_RESULTS 完整 JSON）</summary><pre id="rawJson">采集中…</pre></details>
@@ -44,7 +44,7 @@
 'use strict';
 
 /* 行为冒烟测试汇总页（tests/behavior.html）
- * 离屏 iframe 加载七个游戏页（?behavior=1 激活各页 FX.behavior 测试钩子），
+ * 离屏 iframe 加载八个游戏页（?behavior=1 激活各页 FX.behavior 测试钩子），
  * 收集 arcade:behavior 报文按名归账；全部到齐（或 9 秒超时兜底）后：
  *   - document.title 输出结论（headless --dump-dom 直接读标题判定）
  *   - window.BEHAVIOR_RESULTS 暴露完整明细
@@ -55,12 +55,12 @@
  * 同源装载模式（fetch + document.write + rAF 泵桩）直调子页符号补测，结果经
  * mergeExtra 并入同一归账表与报文通道合计计分；同源装载不带 ?behavior=1，
  * 测试钩子不激活、不发报文，两通道互不重复
- * 界面展示：顶部汇总条实时显示「n/7 上报」，每个游戏一行状态
+ * 界面展示：顶部汇总条实时显示「n/8 上报」，每个游戏一行状态
  * （等待上报 → 通过 x/y / 失败 x/y / 超时未上报），仅增量渲染不改变上述自动化契约
  */
 
 /** 参测游戏名单（与各游戏 js 尾部钩子的 FX.behavior 名称一一对应） */
-const GAMES = ['snake', 'tetris', '1024', 'klotski', 'pac', 'bee', 'pinball'];
+const GAMES = ['snake', 'tetris', '1024', 'klotski', 'pac', 'bee', 'pinball', 'sokoban'];
 /** 结果归账表：游戏名 → 上报报文 { pass, total, fails } */
 const results = {};
 /** 每游戏状态行（li 元素）：收到报文/超时时原位刷新 */
@@ -186,7 +186,7 @@ const reportedSet = new Set();
 let extraDone = 0;
 const extraTouched = {};
 
-/** 收尾门槛：报文全部到齐且七页附加断言全部落账后才允许 finish
+/** 收尾门槛：报文全部到齐且八页附加断言全部落账后才允许 finish
  *  （双装置并行，任一通道未齐即收尾会把另一通道的缺口漏出结论） */
 function maybeFinish() {
     if (GAMES.every((g) => reportedSet.has(g)) && extraDone >= GAMES.length) finish();
@@ -330,7 +330,7 @@ function extraAudio(w, g) {
 
 /** 各游戏 game over 直调触发映射：结算函数均为经典函数声明挂 window（父页可直调，
  *  与 smoke.html S18 直调 startGame 同口径）；bee 首调走死亡演出分支（deathFxShown
- *  门控即 return），连调两次才进结算分支；klotski 通关制没有 game over（表外降级） */
+ *  门控即 return），连调两次才进结算分支；klotski/sokoban 通关制没有 game over（表外降级） */
 const GAMEOVER_TRIGGER = {
     snake: (w) => w.gameOver(false),
     tetris: (w) => w.gameOver(),
@@ -348,7 +348,7 @@ const GAMEOVER_TRIGGER = {
  * @param {Window} w 子页 window @param {Document} d 子页 document @param {string} g 游戏名
  */
 function extraGameOver(w, d, g) {
-    if (g === 'klotski') {
+    if (g === 'klotski' || g === 'sokoban') {
         // 通关制游戏没有 game over：降级断言胜利结算面板存在（结算出口存在性的最稳口径）
         mergeExtra(g, '结算/面板存在', !!d.getElementById('winScreen'), 'winScreen 胜利结算面板不在 DOM 中');
         return;
@@ -450,7 +450,7 @@ function runExtraPage(g, frame) {
     extraGamepad(w, frame, g);
 }
 
-// 附加装置主流程：七页并行装载（与报文装置节奏对齐，串行 fetch 会挤爆 9s 看门狗），
+// 附加装置主流程：八页并行装载（与报文装置节奏对齐，串行 fetch 会挤爆 9s 看门狗），
 // 全部就绪后逐页断言、逐页 extraDone 落账；单页装载/断言失败均并入该页归账，不中断整体
 (async () => {
     const boots = GAMES.map((g) => bootExtraPage('../' + g + '.html').then(

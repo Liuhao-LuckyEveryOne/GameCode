@@ -431,10 +431,10 @@
                 </div>
                 <button id="btnStart">开始游戏</button>
             </div>
-            <!-- 暂停遮罩：空格暂停时由 snake.js 显示，再按空格继续 -->
+            <!-- 暂停遮罩：P/空格暂停时由 snake.js 显示，再按同键继续 -->
             <div id="pauseScreen" style="display: none;">
                 <h2>已暂停</h2>
-                <p>按空格键继续</p>
+                <p>按 P / 空格键继续</p>
                 <!-- 进度镜像快照恢复提示：仅"上次进度恢复续玩"时由 snake.js 显示 -->
                 <p id="pauseRestored" style="display: none;">已恢复上次进度</p>
             </div>
@@ -463,7 +463,7 @@
                 <p><b data-code="ArrowDown">↓</b> / <b data-code="KeyS">S</b> 向下</p>
                 <p><b data-code="ArrowLeft">←</b> / <b data-code="KeyA">A</b> 向左</p>
                 <p><b data-code="ArrowRight">→</b> / <b data-code="KeyD">D</b> 向右</p>
-                <p><b data-code="Space">空格</b> 暂停 / 继续</p>
+                <p><b data-code="KeyP">P</b> / <b data-code="Space">空格</b> 暂停 / 继续</p>
                 <p><b data-code="KeyV">V</b> 成就墙</p>
                 <p><b>触屏</b> 画布上滑动转向，可连续滑动</p>
             </div>
@@ -472,8 +472,8 @@
     <!-- ===================== 成就墙：DOM 全屏覆盖层（V/Esc 开合，打开时游戏逻辑冻结） ===================== -->
     <div id="achWall" hidden></div>
     <!-- 脚本加载顺序：arcade-common.js(Arcade 统一守卫/存档) → audio.js(SFX) fx.js(FX) → fullscreen.js(FS，仅供本页全屏按钮使用) → ach-common.js(共享成就系统，成就墙开合/解锁/存档迁移由此驱动) → snap-common.js(进度快照公共库) → pause-common.js(共享暂停引擎) → gamepad.js / ach-trigger.js → snake.js 游戏逻辑（依赖 audio.js 的 SFX 与 fx.js 的 FX） -->
-    <script src="arcade-common.js?v=20261126-1"></script>
-    <script src="audio.js?v=20261125-1"></script>
+    <script src="arcade-common.js?v=20261205-2"></script>
+    <script src="audio.js?v=20261205-1"></script>
     <script src="fx.js?v=20261126-1"></script>
     <script src="fullscreen.js?v=20261126-1"></script>
     <script src="ach-common.js?v=20261126-2"></script>
@@ -483,6 +483,6 @@
     <!-- 手柄支持公共库：Gamepad API 轮询 → 边沿触发合成键盘事件，游戏键位零改动获得手柄支持 -->
     <script src="gamepad.js?v=20261120-2"></script>
     <script src="ach-trigger.js?v=20261126-1"></script>
-    <script src="snake.js?v=20261126-3"></script>
+    <script src="snake.js?v=20261205-1"></script>
 </body>
 </html>

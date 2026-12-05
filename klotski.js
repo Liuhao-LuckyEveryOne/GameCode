@@ -87,7 +87,8 @@ const KEYS = {
     save: 'arcade_save_klotski', // 进度快照（与其它街机游戏同一契约）：保存布局/难度/棋子位置/步数/已用时
     difficulty: 'klotskiDifficulty', // 难度选择，页面加载时恢复上一次选择
     bestPrefix: 'klotskiBest_', // 最少步纪录前缀：完整键 = bestPrefix + 难度id + '_' + 布局id（旧版无难度段）
-    rankPrefix: 'klotskiRank_' // 最佳评级前缀：完整键 = rankPrefix + 难度id + '_' + 布局id
+    rankPrefix: 'klotskiRank_', // 最佳评级前缀：完整键 = rankPrefix + 难度id + '_' + 布局id
+    ach: 'arcade_ach_klotski' // 成就存档键（跨局累计），沿用旧键名与其它游戏的成就互不干扰
 };
 /** 布局选择存档键（字面量统一收口于上方 KEYS） */
 const LAYOUT_KEY = KEYS.layout;
@@ -827,7 +828,7 @@ const achToastStack = document.getElementById('achToastStack');
 // 存档沿用旧键名 arcade_ach_klotski，老玩家成就与历史最佳无缝延续
 Ach.init({
     defs: KLOTSKI_ACHIEVEMENTS,
-    storageKey: 'arcade_ach_klotski',
+    storageKey: KEYS.ach, // 存档键收口于上方 KEYS.ach，老玩家成就与历史最佳无缝延续
     bestDefaults: ACH_BEST_DEFAULTS,
     mount: { wall: achWall, grid: achGrid, count: achCountElement, total: achTotalElement, barFill: achBarFill, toasts: achToastStack },
     onToggle: (open) => { if (open) endDrag(); } // 开墙前结算进行中的拖拽手势，防止遮罩落下后残留半拖拽状态

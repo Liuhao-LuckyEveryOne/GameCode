@@ -1,18 +1,18 @@
 {
   "1024.js": "8a84da70a431a6c0c4200ba964be3da00fc37c49",
   "ach-trigger.js": "7ba468bb377d00a2c6ecea120b97837a72b45a5e",
-  "audio.js": "9beba5c014748c74657a3d4d9d59202ca31fc8d1",
+  "audio.js": "a8fe868ba4542d221dccb61c3b9db202d326e65f",
   "bee.js": "6c3b18e69a87836fadda960dd186f94dd3280466",
   "fullscreen.js": "16f8d7409e7732844d0f86f7f0b4a59f6f295fd1",
   "fx.js": "d345aa2414300fde037a78d6438b01e1d3fd1743",
   "gamepad.js": "657cf24f913906613b36a2a24474550df80f1d02",
-  "index.js": "cc893930b59bbbc98966cc7827ebeba49003bf94",
-  "klotski.js": "d0401459be82134749ad631ded45d65f0cf95870",
+  "index.js": "b27c6352b902c5adb5db9ff7caadb2ad00f21002",
+  "klotski.js": "ccf1e6fbe99a1a1c8a1164444dfe3aaae5bd5811",
   "pac.js": "3853a4e2c8a39a54dec4eff2e7b0b37d58eb2352",
   "pinball.js": "1e1b0a29ec2e49d1a0173a5051bb4f6e1418a3d9",
-  "snake.js": "1a4f255f440d1f3883094dd7a67e8321f7f7361a",
+  "snake.js": "6d75afb0f7c344091a110725c2609cb593b8becf",
   "tetris.js": "abc7315d55cc13019d4c4f6c6e1cb12e4f14df6e",
-  "arcade-common.js": "6b8378ea4cd0dae479de41b4a97f62d323eadae7",
+  "arcade-common.js": "5ba3646676e61d68003d9e06fa3998ea3e79176f",
   "ach-common.js": "c9115789992c210643a113c2860b184008ab74b6",
   "snap-common.js": "1a3b19873532a387f437071dd8c406ae663e5120",
   "pause-common.js": "83912edaa2503bca3dc5d16a5930bf68dafdad0d",
@@ -22,5 +22,7 @@
   "audio-pac.js": "d298e198c1379025792a95ccaa3c9bf64b9f304c",
   "audio-pinball.js": "e0e9a820a6f1488bbea172b5972d38e7283d5897",
   "audio-snake.js": "7fcf15bdc005e9beb43a60bd3727d837290e41c9",
-  "audio-tetris.js": "85d0e86e1132b3820a772bfeeffc14a8879622c4"
+  "audio-tetris.js": "85d0e86e1132b3820a772bfeeffc14a8879622c4",
+  "audio-sokoban.js": "60e87176bf6c699850b6059fc05f46e3904d073d",
+  "sokoban.js": "9c47a1e06b7e38ac542c8f4ad855a65e7f03cb91"
 }

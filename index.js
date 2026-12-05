@@ -8,9 +8,9 @@
    职责（对应大厅全部 JS 动效与逻辑）：
    开机层移除 + 星空粒子/流星/网格动画 + 霓虹故障闪烁 + 全标题故障 +
    游戏覆盖层开关（LOADING 霓虹过渡 / 游戏期冻结大厅动效 / 关闭时下发 arcade:save 快照保存）+
-   七段卡片预览动画 + 卡片 3D 视差 + 鼠标光晕 + 卡片音效分派 +
+   八段卡片预览动画 + 卡片 3D 视差 + 鼠标光晕 + 卡片音效分派 +
    提示条淡出 + 待机吸引模式 + 投币口金币飞入 +
-   成就殿堂开关与渲染（鎏金覆盖层 / 称号里程碑 / 七游戏分区相片墙瀑布钉墙入场）
+   成就殿堂开关与渲染（鎏金覆盖层 / 称号里程碑 / 八游戏分区相片墙瀑布钉墙入场）
    ================================================================== */
 'use strict';
 // ---------- 跨帧消息投递目标：供大厅向游戏 iframe 投递存档通知等消息使用 ----------
@@ -55,8 +55,8 @@ const KEYS = {
     // 游玩时长键前缀：拼游戏 id 组成实际存储键（arcade_playtime_<游戏id>）
     PLAYTIME_PREFIX: 'arcade_playtime_'
 };
-// 全站重置按前缀整族清除的键：成就存档/进行中快照/每日挑战/游玩时长（复用上方前缀单点）/华容道最高分/华容道评级/华容道每日一题（klotskiDaily_<日期>，带日期后缀故须前缀清除）
-KEYS.RESET_PREFIXES = ['arcade_ach_', 'arcade_save_', 'arcade_daily_', KEYS.PLAYTIME_PREFIX, 'klotskiBest_', 'klotskiRank_', 'klotskiDaily_'];
+// 全站重置按前缀整族清除的键：成就存档/进行中快照/每日挑战/游玩时长（复用上方前缀单点）/华容道最高分/华容道评级/华容道每日一题（klotskiDaily_<日期>，带日期后缀故须前缀清除）/推箱子最高分/推箱子评级/推箱子每日一题（sokobanDaily_<日期>，同前缀清除）
+KEYS.RESET_PREFIXES = ['arcade_ach_', 'arcade_save_', 'arcade_daily_', KEYS.PLAYTIME_PREFIX, 'klotskiBest_', 'klotskiRank_', 'klotskiDaily_', 'sokobanBest_', 'sokobanRank_', 'sokobanDaily_'];
 
 // ---------- 卡片最高分与「上次游玩」：读取各游戏写入的 localStorage 记录 ----------
 // 各游戏最高分键与语义方向（与游戏页内读写代码严格一致）：
@@ -64,6 +64,7 @@ KEYS.RESET_PREFIXES = ['arcade_ach_', 'arcade_save_', 'arcade_daily_', KEYS.PLAY
 // klotski 为最少步数（越小越好，0 表示无纪录），按 难度×布局 拆为 18 键
 // + 6 个旧版布局键（klotski.js readBest 进阶档回读对所有布局生效，
 // guowu/jinzai/binglin 三布局无旧版写路径、读出恒为 0，收录仅为忠实镜像防漏同步）
+// sokoban 为最少推数（越小越好，0 表示无纪录），按 难度×关卡 拆为 72 键（无旧版键）
 const BEST_DEFS = [
     { id: 'snake', keys: ['snakeHighScore'], direction: 'high' },
     { id: 'tetris', keys: ['tetrisHighScore'], direction: 'high' },
@@ -86,7 +87,36 @@ const BEST_DEFS = [
     },
     // 1024.js 自 2026-11 起主用 1024HighScore，1024BestScore 仅为旧存档迁移源，
     // 两个键一并读取（readBest 取最大值），避免大厅漏掉新纪录
-    { id: '1024', keys: ['1024HighScore', '1024BestScore'], direction: 'high' }
+    { id: '1024', keys: ['1024HighScore', '1024BestScore'], direction: 'high' },
+    {
+        id: 'sokoban', direction: 'low',
+        keys: [
+            'sokobanBest_easy_1', 'sokobanBest_easy_2', 'sokobanBest_easy_3',
+            'sokobanBest_easy_4', 'sokobanBest_easy_5', 'sokobanBest_easy_6',
+            'sokobanBest_easy_7', 'sokobanBest_easy_8', 'sokobanBest_easy_9',
+            'sokobanBest_easy_10', 'sokobanBest_easy_11', 'sokobanBest_easy_12',
+            'sokobanBest_easy_13', 'sokobanBest_easy_14', 'sokobanBest_easy_15',
+            'sokobanBest_easy_16', 'sokobanBest_easy_17', 'sokobanBest_easy_18',
+            'sokobanBest_easy_19', 'sokobanBest_easy_20', 'sokobanBest_easy_21',
+            'sokobanBest_easy_22', 'sokobanBest_easy_23', 'sokobanBest_easy_24',
+            'sokobanBest_normal_1', 'sokobanBest_normal_2', 'sokobanBest_normal_3',
+            'sokobanBest_normal_4', 'sokobanBest_normal_5', 'sokobanBest_normal_6',
+            'sokobanBest_normal_7', 'sokobanBest_normal_8', 'sokobanBest_normal_9',
+            'sokobanBest_normal_10', 'sokobanBest_normal_11', 'sokobanBest_normal_12',
+            'sokobanBest_normal_13', 'sokobanBest_normal_14', 'sokobanBest_normal_15',
+            'sokobanBest_normal_16', 'sokobanBest_normal_17', 'sokobanBest_normal_18',
+            'sokobanBest_normal_19', 'sokobanBest_normal_20', 'sokobanBest_normal_21',
+            'sokobanBest_normal_22', 'sokobanBest_normal_23', 'sokobanBest_normal_24',
+            'sokobanBest_hard_1', 'sokobanBest_hard_2', 'sokobanBest_hard_3',
+            'sokobanBest_hard_4', 'sokobanBest_hard_5', 'sokobanBest_hard_6',
+            'sokobanBest_hard_7', 'sokobanBest_hard_8', 'sokobanBest_hard_9',
+            'sokobanBest_hard_10', 'sokobanBest_hard_11', 'sokobanBest_hard_12',
+            'sokobanBest_hard_13', 'sokobanBest_hard_14', 'sokobanBest_hard_15',
+            'sokobanBest_hard_16', 'sokobanBest_hard_17', 'sokobanBest_hard_18',
+            'sokobanBest_hard_19', 'sokobanBest_hard_20', 'sokobanBest_hard_21',
+            'sokobanBest_hard_22', 'sokobanBest_hard_23', 'sokobanBest_hard_24'
+        ]
+    }
 ];
 
 /**
@@ -140,11 +170,11 @@ function escapeHtml(s) {
 }
 
 /** 成就殿堂数据源：各游戏存档键、中文墙区名与成就相片表，顺序与大厅卡片排列一致
- *  （七款游戏均已升级 v2 对象存档 {unlocked:{id:时间戳}, best:{统计}}）。
+ *  （八款游戏均已升级 v2 对象存档 {unlocked:{id:时间戳}, best:{统计}}）。
  *  photos 为殿堂相片墙的展示用精简拷贝，五元组 [id, 名称, emoji 示意图, 稀有度, 描述]，
  *  id 与各游戏 ACHIEVEMENTS 定义表一一对应（snake.js/tetris.js/pac.js/bee.js/
- *  pinball.js/klotski.js/1024.js），游戏侧增删成就时须同步本表；
- *  成就数量：snake/pac/pinball/klotski/1024 各 8 条，tetris 11 条，bee 10 条，全站共 61 条 */
+ *  pinball.js/klotski.js/1024.js/sokoban.js），游戏侧增删成就时须同步本表；
+ *  成就数量：snake/pac/pinball/klotski/1024/sokoban 各 8 条，tetris 11 条，bee 10 条，全站共 69 条 */
 const ACH_DEFS = [
     {
         id: 'snake', key: 'arcade_ach_snake', name: '贪吃蛇', photos: [
@@ -234,12 +264,24 @@ const ACH_DEFS = [
             ['merges1000', '千锤百炼', '⚒️', 'epic', '累计合并次数达到 1000 次'],
             ['moves2000', '步步为营', '👣', 'common', '单局滑动步数达到 2000 步']
         ]
+    },
+    {
+        id: 'sokoban', key: 'arcade_ach_sokoban', name: '推箱子', photos: [
+            ['sb_first_win', '开工大吉', '🚩', 'common', '首次通关任意关卡'],
+            ['sb_wins_15', '熟手搬运工', '📦', 'rare', '累计通关 15 次'],
+            ['sb_rank_s', '巧手调度', '🏅', 'epic', '任意关卡以 S 级评级通关'],
+            ['sb_no_undo', '一步到位', '🧲', 'common', '全程不使用撤销通关任意关卡'],
+            ['sb_no_hint', '心中有图', '🧭', 'rare', '全程不使用提示通关任意关卡'],
+            ['sb_rank_s_6', '金牌仓管', '⭐', 'epic', '累计 6 次 S 级评级通关'],
+            ['sb_daily_3', '日日开工', '🗓️', 'epic', '累计完成 3 天每日一题'],
+            ['sb_wins_72', '大厅总管', '🏰', 'legendary', '全部 72 个难度×关卡均已通关']
+        ]
     }
 ];
 /** 全站成就总数（进度环分母）：由相片表逐游戏聚合派生，避免平行维护 total 数字 */
 const ACH_TOTAL = ACH_DEFS.reduce((sum, def) => sum + def.photos.length, 0);
 
-/** 大厅侧七游戏单一元数据表：每游戏一行收口其在大厅的全部元数据，消费点统一读本表——
+/** 大厅侧八游戏单一元数据表：每游戏一行收口其在大厅的全部元数据，消费点统一读本表——
  *  best 为 BEST 角标定义（指向 BEST_DEFS 条目：候选键与语义方向，check.py 字面量契约所在）；
  *  ach 为成就殿堂定义（指向 ACH_DEFS 条目：存档键、墙区名与相片表）；
  *  playtime 为是否参与游玩时长统计（卡片时长角标与子页上报白名单共用此标记）；
@@ -252,7 +294,8 @@ const GAMES = [
     { id: 'bee', best: BEST_DEFS[3], ach: ACH_DEFS[3], playtime: true, resetKeys: ['beeAchievements'] },
     { id: 'pinball', best: BEST_DEFS[4], ach: ACH_DEFS[4], playtime: true, resetKeys: [] },
     { id: 'klotski', best: BEST_DEFS[5], ach: ACH_DEFS[5], playtime: true, resetKeys: ['klotskiProgress'] }, // 每日一题带日期后缀，由 RESET_PREFIXES 的 klotskiDaily_ 前缀族清除；此处仅清旧版内部进度散键
-    { id: '1024', best: BEST_DEFS[6], ach: ACH_DEFS[6], playtime: true, resetKeys: [] }
+    { id: '1024', best: BEST_DEFS[6], ach: ACH_DEFS[6], playtime: true, resetKeys: [] },
+    { id: 'sokoban', best: BEST_DEFS[7], ach: ACH_DEFS[7], playtime: true, resetKeys: [] } // 每日一题带日期后缀，由 RESET_PREFIXES 的 sokobanDaily_ 前缀族清除；快照走 arcade_save_ 公共前缀，无遗留散键
 ];
 
 /**
@@ -407,7 +450,7 @@ function refreshLastBadge() {
     window.addEventListener('storage', () => { refreshBest(); refreshLastBadge(); refreshTimeBadges(); });
 })();
 
-// ---------- 成就殿堂：全站成就旗舰展示覆盖层（七游戏共 61 项），入口按钮 / V 键开合 / Esc / 点暗幕 / ✕ 关闭 ----------
+// ---------- 成就殿堂：全站成就旗舰展示覆盖层（八游戏共 68 项），入口按钮 / V 键开合 / Esc / 点暗幕 / ✕ 关闭 ----------
 /** 成就殿堂最近一次关闭的时刻（performance.now()，初始极小值）：供投币监听豁免「刚关闭殿堂」的手势——
     殿堂关闭监听挂 document、投币监听挂 window，冒泡阶段 document 先于 window 触发，
     关闭手势先行把殿堂置 hidden，投币监听再查 hidden 已失效，须以时间戳判定 */
@@ -442,12 +485,12 @@ let trophyClosedAt = -1e9;
     const RING_LEN = 2 * Math.PI * 56; // 进度环周长（r=56 与 SVG 圆一致）
     /** 奖杯 SVG 图标（material emoji_events 24×24 路径，currentColor 继承行状态色：完成金亮/未完成暗灰） */
     const CUP_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M19 5h-2V3H7v2H5c-1.1 0-2 .9-2 2v1c0 2.55 1.92 4.63 4.39 4.94.73 1.75 2.29 3.05 4.11 3.4V19H9v2h6v-2h-2.5v-2.66c1.82-.35 3.38-1.65 4.11-3.4C18.08 12.63 20 10.55 20 8V7c0-1.1-.9-2-2-2zM5 8V7h2v3.82C5.84 10.4 5 9.3 5 8zm14 0c0 1.3-.84 2.4-2 2.82V7h2v1z"/></svg>';
-    /** 各游戏殿堂主题色：行铭牌文字色与进度条渐变起点。snake/tetris/pac/bee 四款与
+    /** 各游戏殿堂主题色：行铭牌文字色与进度条渐变起点。snake/tetris/pac/bee/sokoban 五款与
      *  大厅卡片 --glow 同源；pinball/klotski/1024 三款为殿堂专属配色，与卡片色不一致
      *  （卡片依次为 #c17bff / #ff5540 / #ff9a3e），本表保持现值不动 */
     const HUES = {
         snake: '#39ff6a', tetris: '#35e0ff', pac: '#ffd23e', bee: '#ff3ea5',
-        pinball: '#ff9a3e', klotski: '#b06cff', '1024': '#6ea8ff'
+        pinball: '#ff9a3e', klotski: '#b06cff', '1024': '#6ea8ff', sokoban: '#ffa840'
     };
     /** 殿堂称号阶梯：min 为达成该称号所需的全站成就数（从上到下取首个达成档；封顶档 min=ACH_TOTAL） */
     const RANKS = [
@@ -464,7 +507,7 @@ let trophyClosedAt = -1e9;
     let lastRank = null;
 
     /**
-     * 聚合渲染殿堂：七游戏分区相片墙（墙区铭牌 + 拍立得成就相片钉墙）
+     * 聚合渲染殿堂：八游戏分区相片墙（墙区铭牌 + 拍立得成就相片钉墙）
      * + 总进度环 + 殿堂称号 + 里程碑轨道；全成就墙区点亮奖杯，满环触发面板鎏金 perfect 态
      * @param {boolean} opening 是否为开幕渲染（相片瀑布钉墙入场 + 进度环从零弧线扫入
      *                          + 中心百分数滚动 + 满环烟花礼赞）；常规刷新无入场动画，避免闪烁
@@ -597,7 +640,7 @@ let trophyClosedAt = -1e9;
     });
     closeBtn.addEventListener('click', close);
     // ---------- 全站重置进度（th-foot 入口）：武装态二次点击确认，不使用弹窗 ----------
-    // 完整恢复出厂：清空 61 项成就 + 七游戏最高分/评级 + 每日挑战达成标记 + 进行中快照 +
+    // 完整恢复出厂：清空 68 项成就 + 八游戏最高分/评级 + 每日挑战达成标记 + 进行中快照 +
     // 游玩时长 + 「上次游玩」记录；音控/演出强度/难度/布局等设置类存档不在清除清单内，
     // 天然保留。监听置于殿堂模块内：确认后可直接 render(false) 重渲染殿堂零进度状态
     let resetArmed = false, resetTimer = 0;
@@ -1625,6 +1668,148 @@ document.addEventListener('keydown', e => {
     }
 })();
 
+// ---------- 推箱子预览动画：仓库管理员连推两步把木箱送上目标点，入点金光脉冲后倒带回位循环 ----------
+(function () {
+    const cv = document.getElementById('sokobanPreview');
+    if (!cv) return;
+    const ctx = cv.getContext('2d');
+    const G = 20, OX = 20, OY = 20; // 格 20px，仓库 6×6 共 120×120，画布内水平垂直居中
+    // 初始站位：管理员 (1,3)，木箱 (2,3)，目标点 (4,3)（箱推两步恰好入点）
+    const worker = { x: 1, y: 3 };
+    const box = { x: 2, y: 3 };
+    const goal = { x: 4, y: 3 };
+    // 循环动作脚本：每项为一格推动步长（箱与管理员同步位移），0 为入点驻留，负值为倒带回位
+    const script = [1, 1, 0, -1, -1];
+    let si = 0;     // 当前动作序号
+    let prog = 0;   // 当前动作滑动进度 0~1
+    let wait = 0.6; // 动作间停顿倒计时（秒），>0 表示在停顿、无滑动补间
+    let ph = 0;     // 目标点呼吸相位
+    let snap = 0;   // 箱子入点金光脉冲余量（1 起爆线性衰减）
+    let last = 0;
+
+    /**
+     * 绘制木箱：主色方块 + 顶部受光高光带 + 两条竖向捆扎带（像素街机厅同款质感）
+     * @param {number} cx 箱子格坐标 x
+     * @param {number} cy 箱子格坐标 y
+     * @param {number} ox 滑动补间的像素偏移 x
+     * @param {number} oy 滑动补间的像素偏移 y
+     */
+    function drawBox(cx, cy, ox, oy) {
+        const px = OX + cx * G + ox, py = OY + cy * G + oy;
+        ctx.fillStyle = '#c98a3e';
+        ctx.fillRect(px + 2, py + 2, G - 4, G - 4);
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.22)'; // 顶部受光高光带
+        ctx.fillRect(px + 3, py + 3, G - 6, 3);
+        ctx.fillStyle = 'rgba(90, 50, 8, 0.55)'; // 两条竖向捆扎带
+        ctx.fillRect(px + 7, py + 3, 2, G - 6);
+        ctx.fillRect(px + G - 9, py + 3, 2, G - 6);
+    }
+
+    /**
+     * 绘制仓库管理员：青白方块 + 藏青帽檐条 + 双眼（正面小人的像素抽象）
+     * @param {number} cx 管理员格坐标 x
+     * @param {number} cy 管理员格坐标 y
+     * @param {number} ox 滑动补间的像素偏移 x
+     * @param {number} oy 滑动补间的像素偏移 y
+     */
+    function drawWorker(cx, cy, ox, oy) {
+        const px = OX + cx * G + ox, py = OY + cy * G + oy;
+        ctx.fillStyle = '#7fd4ff';
+        ctx.fillRect(px + 4, py + 5, G - 8, G - 8); // 身体
+        ctx.fillStyle = '#2a63a8';
+        ctx.fillRect(px + 4, py + 3, G - 8, 3); // 帽檐
+        ctx.fillStyle = '#0d2440';
+        ctx.fillRect(px + 7, py + 9, 2, 2); // 左眼
+        ctx.fillRect(px + G - 9, py + 9, 2, 2); // 右眼
+    }
+
+    /**
+     * 推箱子预览动画主循环：按"停顿 → 150ms 滑一格"节奏推进推动脚本，
+     * 箱子踏上目标点瞬间起爆金光脉冲，目标点四角括号常时呼吸微光
+     * @param {number} t 当前帧时间戳（毫秒，由 requestAnimationFrame 传入）
+     */
+    function tick(t) {
+        // 减少动效模式：只应答启动时的手动静态首帧（t=0），后续帧终止循环不再调度
+        if (REDUCED_MOTION && t !== 0) return;
+        // 游戏覆盖层打开期间跳过绘制仅保留调度，重置计时基准避免恢复时跳帧
+        if (!lobbyFx.active) { last = t; requestAnimationFrame(tick); return; }
+        const dt = Math.min((t - last) / 1000, 0.05);
+        last = t;
+        ph += dt;
+        snap = Math.max(0, snap - dt * 1.6); // 入点脉冲自然衰减
+        const dir = script[si]; // 当前动作：+1 向右推 / -1 倒带 / 0 入点驻留
+        if (wait > 0) {
+            wait -= dt;
+        } else if (dir !== 0) {
+            prog += dt / 0.15; // 150ms 完成一格滑动
+            if (prog >= 1) {
+                worker.x += dir; // 管理员与箱子同步落格
+                box.x += dir;
+                if (box.x === goal.x) snap = 1; // 踏上目标点：起爆金光脉冲
+                si = (si + 1) % script.length;
+                prog = 0;
+                wait = dir > 0 ? 0.55 : 0.35; // 推入点后多驻留半拍，倒带节奏稍快
+            }
+        } else {
+            // dir=0：入点展示驻留段结束，进入下一动作（倒带）前再歇一口气
+            si = (si + 1) % script.length;
+            wait = 0.2;
+        }
+        // 当前动作的补间偏移（ease-out 收敛）
+        const moving = wait > 0 ? null : script[si];
+        const k = moving ? Math.min(prog, 1) : 0;
+        const e = 1 - (1 - k) * (1 - k);
+        const mox = moving ? moving * G * e : 0;
+
+        ctx.clearRect(0, 0, 160, 160);
+        // 仓库地面：深蓝黑底 + 淡网格线
+        ctx.fillStyle = '#10142a';
+        ctx.fillRect(OX, OY, 6 * G, 6 * G);
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.05)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        for (let c = 1; c < 6; c++) { ctx.moveTo(OX + c * G + 0.5, OY); ctx.lineTo(OX + c * G + 0.5, OY + 6 * G); }
+        for (let r = 1; r < 6; r++) { ctx.moveTo(OX, OY + r * G + 0.5); ctx.lineTo(OX + 6 * G, OY + r * G + 0.5); }
+        ctx.stroke();
+        // 四周墙体：冷灰蓝凸起砖墙 + 顶部受光线
+        ctx.fillStyle = '#2b3252';
+        ctx.fillRect(OX - 4, OY - 4, 6 * G + 8, 4); // 上墙
+        ctx.fillRect(OX - 4, OY + 6 * G, 6 * G + 8, 4); // 下墙
+        ctx.fillRect(OX - 4, OY, 4, 6 * G); // 左墙
+        ctx.fillRect(OX + 6 * G, OY, 4, 6 * G); // 右墙
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.10)'; // 墙顶受光带
+        ctx.fillRect(OX - 4, OY - 4, 6 * G + 8, 1);
+        // 目标点：琥珀四角括号 + 呼吸微光
+        const gx = OX + goal.x * G, gy = OY + goal.y * G;
+        const ga = 0.3 + 0.4 * (0.5 + 0.5 * Math.sin(ph * 2.2));
+        ctx.strokeStyle = `rgba(255, 168, 64, ${ga})`;
+        ctx.lineWidth = 2;
+        const m = 4; // 括号臂长
+        ctx.beginPath();
+        ctx.moveTo(gx + m, gy + 3); ctx.lineTo(gx + 3, gy + 3); ctx.lineTo(gx + 3, gy + m);
+        ctx.moveTo(gx + G - m, gy + 3); ctx.lineTo(gx + G - 3, gy + 3); ctx.lineTo(gx + G - 3, gy + m);
+        ctx.moveTo(gx + m, gy + G - 3); ctx.lineTo(gx + 3, gy + G - 3); ctx.lineTo(gx + 3, gy + G - m);
+        ctx.moveTo(gx + G - m, gy + G - 3); ctx.lineTo(gx + G - 3, gy + G - 3); ctx.lineTo(gx + G - 3, gy + G - m);
+        ctx.stroke();
+        // 木箱：入点脉冲期间叠加琥珀光晕
+        if (snap > 0) {
+            ctx.shadowColor = '#ffa840';
+            ctx.shadowBlur = 14 * snap;
+        }
+        drawBox(box.x, box.y, mox, 0);
+        ctx.shadowBlur = 0;
+        // 仓库管理员（与箱子同向同步滑动）
+        drawWorker(worker.x, worker.y, mox, 0);
+        requestAnimationFrame(tick);
+    }
+    if (REDUCED_MOTION) {
+        // 减少动效：临时接通总开关手动绘制静态首帧（首帧即最终画面），不进入持续动画
+        lobbyFx.active = true; tick(0); lobbyFx.active = false;
+    } else {
+        requestAnimationFrame(tick);
+    }
+})();
+
 // ---------- 游戏覆盖层：以 iframe 打开所选游戏（不发生顶层导航，全屏状态跨大厅/游戏无缝保持） ----------
 (function () {
     let overlay = null; // 当前覆盖层根元素（同一时间只保留一个游戏窗口）
@@ -1729,7 +1914,7 @@ document.addEventListener('keydown', e => {
         try {
             // 同源直读契约：大厅与游戏页恒为同源部署（file:// 亦为同目录直开），contentDocument 可达，
             // 跨源部署等异常由外层 try-catch 统一吞掉并退回原 CRT 关机演出。刻意不走 postMessage 协议：
-            // toDataURL 为同步截帧，协议化需引入异步握手与七游戏接线成本，收益不成比例
+            // toDataURL 为同步截帧，协议化需引入异步握手与八游戏接线成本，收益不成比例
             // 从 iframe 内挑选像素面积最大的画布作为游戏主画布（部分游戏存在静态层等辅助画布）
             const doc = frame.contentDocument;
             if (!doc) return;
@@ -1913,7 +2098,7 @@ document.addEventListener('keydown', e => {
 
 // ---------- 卡片音效：悬停播放对应游戏特色音，点击播放该游戏的另一款代表音效 ----------
 (function () {
-    // 卡片音效配置表：卡片链接（去缓存参数后的文件名）→ hover/click 音效，七游戏集中此处一处，
+    // 卡片音效配置表：卡片链接（去缓存参数后的文件名）→ hover/click 音效，八游戏集中此处一处，
     // 新增卡片只需补一行映射；未登记的卡片静默无声（下方 !sfx 早退，不报错）
     const cardSfx = {
         'snake.html': { hover: SFX.cardSnake, click: SFX.start },
@@ -1922,7 +2107,8 @@ document.addEventListener('keydown', e => {
         'pinball.html': { hover: SFX.cardPinball, click: SFX.pinLaunch },
         'bee.html': { hover: SFX.cardBee, click: SFX.start },
         'klotski.html': { hover: SFX.cardKlotski, click: SFX.klSelect },
-        '1024.html': { hover: SFX.cardN1024, click: () => SFX.n1024Merge(32) }
+        '1024.html': { hover: SFX.cardN1024, click: () => SFX.n1024Merge(32) },
+        'sokoban.html': { hover: SFX.cardSokoban, click: SFX.sbSelect }
     };
     document.querySelectorAll('.card').forEach(card => {
         // 以去掉缓存版本号（?v=...）后的路径为键查表，避免带版本号的 href 匹配失效
@@ -2193,7 +2379,7 @@ document.addEventListener('keydown', e => {
      * 首次投币解锁：挂 lit 点亮投币口、摘 pre-coin 门禁并挂 lights-on——
      * 其分层通电动画延迟 2.7s（= 金币两幕演出总时长），恰在币落缝口的吞币瞬间
      * 才自灰度逐层亮起（环境电源层 → 副标题 → 标题灯管三抽搐点火 → 总分条 →
-     * 七张卡片幕帘逐张点亮）、解锁游戏卡片（仅首次触发，重复调用幂等短路；点亮态此后常驻）
+     * 八张卡片幕帘逐张点亮）、解锁游戏卡片（仅首次触发，重复调用幂等短路；点亮态此后常驻）
      */
     function insertCoin() {
         if (inserted) return;
@@ -2206,7 +2392,7 @@ document.addEventListener('keydown', e => {
         // 动画（延迟随之失效），摘类即瞬变彩色
         document.body.classList.add('lights-on');
         document.body.classList.remove('pre-coin');
-        setTimeout(() => document.body.classList.remove('lights-on'), 6000); // 最晚卡片幕帘延迟 5.25s（已含金币演出 2.7s）+ 动画 0.45s ≈ 5.7s，留余量摘类清理
+        setTimeout(() => document.body.classList.remove('lights-on'), 6000); // 最晚卡片幕帘延迟 5.4s（已含金币演出 2.7s）+ 动画 0.45s ≈ 5.85s，留余量摘类清理
     }
     // 鼠标路径：点击投币口即投币——每次点击都有完整的中央展示+抛物线飞入演出；
     // 首次投币顺带点亮解锁（insertCoin 幂等）。事件继续冒泡到 window，

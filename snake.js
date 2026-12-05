@@ -2,7 +2,7 @@
  * 贪吃蛇 (SNAKE) —— 像素街机厅游戏逻辑
  * 500×500 画布 · 25px 网格（20×20 格）· 四档难度（移动速度 + 食物得分 + 无敌模式）
  * 核心机制：方向输入暂存到下一 tick 才应用，杜绝同一 tick 内连按两键
- *          导致 180° 掉头；最高分 localStorage 持久化；空格暂停；
+ *          导致 180° 掉头；最高分 localStorage 持久化；P/空格暂停；
  *          切出窗口自动暂停（防止回来时蛇已撞死）
  * 进度镜像：收到 arcade:save 消息（返回游戏厅）/ 页面卸载时保存本局快照（arcade_save_snake），
  *          下次进入自动校验并恢复续玩（停在暂停遮罩等空格继续），游戏结束清除快照；
@@ -1237,9 +1237,10 @@ function restoreSnapshot() {
  * @param {KeyboardEvent} event 键盘事件
  */
 document.addEventListener('keydown', (event) => {
-    // 空格切换暂停：仅对局进行中 / 暂停态接管（守卫口径与 pausePipe.canToggle 一致）；
+    // P/空格切换暂停（P 键对齐多数派游戏，空格保留兼容原有习惯）：仅对局进行中 /
+    // 暂停态接管（守卫口径与 pausePipe.canToggle 一致）；
     // 面板态（开始 / 结束等）不拦截默认行为，放行空格激活焦点按钮
-    if (event.code === 'Space') {
+    if (event.code === 'Space' || event.code === 'KeyP') {
         if (canTogglePause()) {
             event.preventDefault();
             if (!event.repeat) togglePause(); // 防长按连发：系统按键重复率下反复切换暂停

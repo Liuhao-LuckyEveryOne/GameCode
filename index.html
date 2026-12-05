@@ -2,7 +2,7 @@
 <!-- ==================================================================
      像素街机厅主页（游戏大厅）
      结构：CRT 开机覆盖层 → 星空背景 Canvas → 视口四边环绕光带 → 右上角固定按钮（音效开关 / 全屏）→
-          左上角成就殿堂入口 → 标题区 → 七张游戏卡片（各含 Canvas 动态预览）→ 页脚 → 音效激活提示条
+          左上角成就殿堂入口 → 标题区 → 八张游戏卡片（各含 Canvas 动态预览）→ 页脚 → 音效激活提示条
           点击卡片以全屏 iframe 覆盖层打开游戏（不跳转页面，保证全屏状态跨大厅/游戏保持）
      特效：CRT 开机白线展开 / 星空粒子背景 + 偶发流星 / 底部合成波透视网格 /
           ARCADE 霓虹灯管闪烁 + 字母波浪浮动 + 全标题 RGB 色差故障 /
@@ -13,9 +13,9 @@
           点亮后投币口/回车键重复投币 + 待机循环落币 + 悬停/聚光换色；音效与全屏按钮豁免灰度常驻可用）
      脚本：audio.js 公共音效库 / fx.js 公共动效库 / fullscreen.js 全屏控制 / gamepad.js 手柄支持 /
           index.js 大厅脚本（开机层移除 + 星空粒子/流星/网格动画 + 霓虹故障闪烁 +
-          全标题故障 + 游戏覆盖层开关（LOADING 霓虹过渡 / 游戏期冻结大厅动效 / 关闭时下发 arcade:save 快照保存）+ 七段卡片预览动画 + 卡片 3D 视差 + 鼠标光晕 +
+          全标题故障 + 游戏覆盖层开关（LOADING 霓虹过渡 / 游戏期冻结大厅动效 / 关闭时下发 arcade:save 快照保存）+ 八段卡片预览动画 + 卡片 3D 视差 + 鼠标光晕 +
           卡片音效分派 + 提示条淡出 + 待机吸引模式 + 投币口金币飞入 +
-          成就殿堂金杯入口与开关渲染（鎏金覆盖层 / 称号里程碑 / 七游戏行瀑布入场））
+          成就殿堂金杯入口与开关渲染（鎏金覆盖层 / 称号里程碑 / 八游戏行瀑布入场））
      ================================================================== -->
 <html lang="zh-CN">
 <head>
@@ -154,7 +154,7 @@
         }
         /* 中央白线：亮起（带通电微闪）→ 停顿蓄力 → 纵向撑满白幕 → 淡出露出大厅
            撑开用 transform: scaleY 而非 height 动画——height 逐帧触发重排+重绘，
-           开机瞬间主线程正被星空/七卡预览循环与字体加载占满，白幕展开会卡顿；
+           开机瞬间主线程正被星空/八卡预览循环与字体加载占满，白幕展开会卡顿；
            scaleY 与 opacity 均为合成器属性，动画全程由 GPU 合成线程推进，不受主线程繁忙影响。
            元素 inset: 0 占满全屏，scaleY(0.002) 压缩为中央细线（常规视口约 1.8~2.2px，等效原 2px 白线），
            transform-origin 默认 center，与原 height 从中心向上下扩展的视觉一致。
@@ -262,7 +262,7 @@
         /* ---------- 游戏卡片：--glow 为各卡片霓虹色 RGB，驱动边框与光晕 ---------- */
         .cards {
             display: grid;
-            grid-template-columns: repeat(4, 232px); /* 固定 4 列：七张卡片按 DOM 顺序从左到右排列（4+3 两行） */
+            grid-template-columns: repeat(4, 232px); /* 固定 4 列：八张卡片按 DOM 顺序从左到右排列（4+4 两行） */
             gap: 28px;
             justify-content: center; /* 网格整体在页面水平居中 */
             /* 不在容器上设 perspective：容器级灭点为全部卡片共享，边缘卡片与中心卡片
@@ -1646,7 +1646,7 @@
            通电次序模拟真机逐层上电，层次感来自「离散事件 + 层间留白」：每一层都是一次快速
            脉冲式点亮（前层亮完或接近亮完，后层才接棒，绝不并排渐变糊成一片）——环境电源层
            两段脉冲爬升 → 副标题「啪」地亮起 → 霓虹标题灯管亮-熄-亮-熄-亮三抽搐点火 →
-           总分条「啪」地亮起 → 七张卡片幕帘自左向右逐张快速退场逐个点亮（每张错峰 0.15s、
+           总分条「啪」地亮起 → 八张卡片幕帘自左向右逐张快速退场逐个点亮（每张错峰 0.15s、
            0.45s 内完成，节拍清晰可数）；音效/全屏按钮与页脚从未灰度过，均不参与点亮动画、保持原样常亮 */
         body.lights-on #starfield,
         body.lights-on #edgeBeam,
@@ -1663,7 +1663,7 @@
            （含边框/背景/画布，与 pre-coin 容器灰度值逐字一致，摘挂同帧无缝衔接）；
            基础样式无 ::before 规则，摘 lights-on 类后幕帘整体消失，不会触发卡片入场
            rise 动画重播（若把点亮动画直接挂在 .card 上，摘类时 animation-name 变回
-           rise 会致七卡集体重播入场——此为特意绕开的陷阱） */
+           rise 会致八卡集体重播入场——此为特意绕开的陷阱） */
         body.lights-on .card::before {
             content: '';
             position: absolute;
@@ -1686,6 +1686,7 @@
         body.lights-on .cards .card:nth-child(5)::before { animation-delay: 4.95s; }
         body.lights-on .cards .card:nth-child(6)::before { animation-delay: 5.1s; }
         body.lights-on .cards .card:nth-child(7)::before { animation-delay: 5.25s; }
+        body.lights-on .cards .card:nth-child(8)::before { animation-delay: 5.4s; }
         /* 环境电源层：两段爬升冲高（继电器吸合微亮 → 电压暂降回落 → 全压点亮过曝 → 回落定色），
            比单段渐亮更像老机台供电逐层接通的顿挫感 */
         @keyframes lightsOnPower {
@@ -1962,7 +1963,7 @@
          拼接生成，index.js refreshTimeBadges/refreshBest 据此动态 getElementById 查找，改 id 须两侧同步 -->
     <div class="cards">
         <!-- 贪吃蛇卡片：预览 id=snakePreview，霓虹绿色 -->
-        <a class="card" href="snake.html?v=20261126-3" style="--glow: 57, 255, 106; animation-delay: 0.05s;">
+        <a class="card" href="snake.html?v=20261205-1" style="--glow: 57, 255, 106; animation-delay: 0.05s;">
             <span class="last-badge">上次游玩</span>
             <span class="time-badge" id="pt-snake" hidden></span>
             <canvas id="snakePreview" width="160" height="160"></canvas>
@@ -2012,7 +2013,7 @@
             <span class="play">PLAY ▶</span>
         </a>
         <!-- 华容道卡片：预览 id=klotskiPreview，霓虹赤红色（与游戏墙体色同源） -->
-        <a class="card" href="klotski.html?v=20261126-2" style="--glow: 255, 85, 64; animation-delay: 0.3s;">
+        <a class="card" href="klotski.html?v=20261205-1" style="--glow: 255, 85, 64; animation-delay: 0.3s;">
             <span class="last-badge">上次游玩</span>
             <span class="time-badge" id="pt-klotski" hidden></span>
             <canvas id="klotskiPreview" width="160" height="160"></canvas>
@@ -2031,6 +2032,16 @@
             <p class="best" id="best-1024">BEST --</p>
             <span class="play">PLAY ▶</span>
         </a>
+        <!-- 推箱子卡片：预览 id=sokobanPreview，霓虹琥珀色（与游戏主题色同源） -->
+        <a class="card" href="sokoban.html?v=20261205-7" style="--glow: 255, 168, 64; animation-delay: 0.4s;">
+            <span class="last-badge">上次游玩</span>
+            <span class="time-badge" id="pt-sokoban" hidden></span>
+            <canvas id="sokobanPreview" width="160" height="160"></canvas>
+            <h2>推箱子</h2>
+            <p>推箱子 · 12关/每日一题/评级</p>
+            <p class="best" id="best-sokoban">BEST --</p>
+            <span class="play">PLAY ▶</span>
+        </a>
     </div>
     <!-- 页脚文案（在 .layout 内参与整体缩放） -->
         <footer><span class="coin-slot" id="coinSlot" aria-hidden="true"><i class="coin"></i><i class="rail rail-l"></i><i class="rail rail-r"></i></span>INSERT COIN · SELECT YOUR GAME</footer>
@@ -2041,7 +2052,7 @@
          暗幕聚光 + 旋转金色神辉 + 漂浮金尘三重氛围铺垫，鎏金面板内含：
          顶部流光镀金饰条 / 奖杯头部（鎏金 shimmer 标题 + 总数奖牌胶囊）/
          主视觉 132px 总进度环（开幕弧线扫入 + 光晕呼吸 + 三星公转）与殿堂称号、四阶里程碑轨道 /
-         七游戏分区相片墙：成就化作拍立得相片钉墙（撕口胶带 + emoji 示意图 + 稀有度描金条
+         八游戏分区相片墙：成就化作拍立得相片钉墙（撕口胶带 + emoji 示意图 + 稀有度描金条
          + 微倾悬停摆正放大；未解锁灰暗叠 ?、悬停显影偷看；全成就墙区铭牌点亮奖杯），
          开幕瀑布钉墙入场（thPhotoIn）。
          由 index.js 控制显示与关闭（入口按钮 / V 键开合 / Esc / 点击暗幕 / ✕ 均可；
@@ -2089,21 +2100,22 @@
     <!-- 脚本加载顺序：arcade-common.js 提供 Arcade（跨帧消息统一来源守卫，其余公共库均依赖它）；
          audio.js 提供全局 SFX（音效开关按钮、卡片音效与 index.js 都依赖它），
          fullscreen.js 提供全局 FS（仅供本页全屏按钮使用）；
-         其后补载五款游戏音效分册（卡片点击音效引用 tLevelUp/pacReady/pinLaunch/klSelect/n1024Merge，
+         其后补载六款游戏音效分册（卡片点击音效引用 tLevelUp/pacReady/pinLaunch/klSelect/n1024Merge/sbSelect，
          分册均为纯 Object.assign 扩展 SFX，无加载副作用；依赖 audio.js，须在其后、index.js 之前）；
          index.js 依赖 SFX，须放在最后 -->
-    <script src="arcade-common.js?v=20261126-1"></script>
-    <script src="audio.js?v=20261125-1"></script>
+    <script src="arcade-common.js?v=20261205-2"></script>
+    <script src="audio.js?v=20261205-1"></script>
     <script src="fx.js?v=20261126-1"></script>
     <script src="fullscreen.js?v=20261126-1"></script>
     <!-- 手柄支持公共库：Gamepad API 轮询 → 边沿触发合成键盘事件，大厅键位零改动获得手柄支持 -->
     <script src="gamepad.js?v=20261120-2"></script>
-    <!-- 游戏音效分册（五款）：纯 Object.assign 扩展 SFX，无加载副作用，须在 audio.js 之后、index.js 之前 -->
+    <!-- 游戏音效分册（六款）：纯 Object.assign 扩展 SFX，无加载副作用，须在 audio.js 之后、index.js 之前 -->
     <script src="audio-tetris.js?v=20261126-1"></script>
     <script src="audio-pac.js?v=20261126-1"></script>
     <script src="audio-pinball.js?v=20261126-1"></script>
     <script src="audio-klotski.js?v=20261126-1"></script>
     <script src="audio-1024.js?v=20261126-1"></script>
-    <script src="index.js?v=20261126-3"></script>
+    <script src="audio-sokoban.js?v=20261205-1"></script>
+    <script src="index.js?v=20261205-3"></script>
 </body>
 </html>
