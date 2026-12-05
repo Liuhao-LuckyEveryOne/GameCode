@@ -1255,8 +1255,8 @@ function loadLayout(idx) {
         if (gen !== solveGen) return; // 已换局/重开：过期结果丢弃
         optimalPushes = path ? path.length : 0;
     });
-    const fromWon = state === 'won'; // 通关结算态换局需重新起播 BGM（进入 won 时已被 stop）
-    if (state !== 'ready') state = 'playing';
+    const fromWon = state === 'won'; // 通关结算态换局需重新起播 BGM（进入 won 时已被 stop）；须在下方 state 转换前读取
+    if (state !== 'ready') state = 'playing'; // 装载即入局：无论换关/重开/快照恢复均视为进行中（结算面板由本函数末尾收起）
     syncDiffLockVisual(); // 装载即入局：难度锁定视觉态同步（ready 态保持可选）
     if (fromWon) SFX.bgm.start('sokoban'); // 新局沿用进行中 BGM，不因换局入口停留在静音态
     winScreenElement.style.display = 'none'; // 结算面板中切换关卡时同步收起结算遮罩
