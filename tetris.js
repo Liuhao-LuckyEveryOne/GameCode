@@ -43,9 +43,9 @@ const CELL = 28;
 const VIEW_W = COLS * CELL; // 主画布逻辑宽 280
 const VIEW_H = ROWS * CELL; // 主画布逻辑高 560
 const NEXT_W = 150;         // NEXT 预览画布逻辑宽
-const NEXT_H = 240;         // NEXT 预览画布逻辑高（纵向 3 条预览带）
+const NEXT_H = 271;         // NEXT 预览画布逻辑高（纵向 3 条预览带；与 tetris.html CSS 尺寸联动，填满面板不留隙）
 const HOLD_W = 150;         // HOLD 预览画布逻辑宽
-const HOLD_H = 120;         // HOLD 预览画布逻辑高
+const HOLD_H = 133;         // HOLD 预览画布逻辑高（与 tetris.html CSS 尺寸联动，填满面板不留隙）
 const PREVIEW_CELL = 20;    // 预览画布小格子尺寸（小于主棋盘 CELL）
 const NEXT_COUNT = 3;       // NEXT 预览方块数量
 

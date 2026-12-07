@@ -5,11 +5,12 @@
           （"华容道"彩色标题 + 主布局整体包裹，非全屏时由页尾 fitStage 脚本
           等比缩放至完整落入视口，消除滚动条）→
           主布局（左：456×605 棋盘画布 + 开始/通关/暂停三块遮罩，高度与右侧说明栏上下对齐；右：侧边信息栏
-          STATS 步数·用时·最少步纪录·提示次数·最佳评级（侧栏末尾另有 KEYS 键位说明） /
-          LAYOUT 六种经典布局切换 /
-          DIFFICULTY 三档难度切换（新手·进阶·大师，无"无敌"档；
-          H 键提示按难度差异化：新手无限次 / 进阶每局 3 次 / 大师禁用） /
-          ACTIONS 撤销·重开·演示最佳解；通关结算含 S/A/B/C 评级徽章：
+          与棋盘外框等宽等高（462×611）四行面板 space-between 顶底严格对齐，推箱子样板同规格：
+          Row1 STATS 步数·用时·最少步纪录·提示次数·最佳评级 + DIFFICULTY 三档难度切换 /
+          Row2 LAYOUT 六种经典布局 2 列网格 /
+          Row3 ACTIONS 撤销·重开·演示最佳解 / Row4 KEYS 逐键键位说明；
+          DIFFICULTY 三档（新手·进阶·大师，无"无敌"档；H 键提示按难度差异化：
+          新手无限次 / 进阶每局 3 次 / 大师禁用）；通关结算含 S/A/B/C 评级徽章：
           步数比率定级 + 提示次数封顶；P 键演示系统：自动复现当前布局 BFS 最佳解
           （格步口径，各布局均可完整通关），通关走庆祝演出但不写纪录与评级）
      暂停体系：空格手动暂停 + 窗口失焦自动暂停（回合制但用时参与评级，暂停冻结计时）
@@ -37,18 +38,23 @@
         :root {
             --bg: #140a0a;
             --panel: rgba(42, 18, 18, 0.96);
-            --neon-red: #ff5540;
+            --neon-red: #e85543;
             --neon-gold: #ffd23e;
             --neon-blue: #35e0ff;
             --text: #ffece8;
+            /* ---- 全厅统一排版 token：面板圆角/按钮圆角/面板边框/面板内边距（与推箱子样板页同规格） ---- */
+            --panel-radius: 6px;
+            --btn-radius: 4px;
+            --panel-border-c: rgba(232, 85, 67, 0.35);
+            --panel-pad: 10px;
         /* ---- 成就墙皮肤主题映射（Wave2 收编）：本页仅留取值行，规则本体统一在 ach-trigger.css 收编层，取值与原页内皮肤逐字一致 ---- */
-        --ach-accent: 255, 85, 64; /* 主题色 RGB 三元组：面板描边/辉光、关闭键、脚注、副标题 */
+        --ach-accent: 232, 85, 67; /* 主题色 RGB 三元组：面板描边/辉光、关闭键、脚注、副标题（柔化后同源取值） */
         --ach-wall-bg: rgba(12, 7, 7, 0.78); /* 遮罩底色 */
         --ach-panel-grad: linear-gradient(160deg, rgba(38, 17, 17, 0.80), rgba(23, 11, 11, 0.80)); /* 面板渐变底 */
-        --ach-panel-glow: 0 0 40px rgba(255, 85, 64, 0.25); /* 面板外辉光段 */
+        --ach-panel-glow: 0 0 40px rgba(232, 85, 67, 0.25); /* 面板外辉光段 */
         --ach-desc-c: rgba(255, 236, 232, 0.55); /* 卡片描述文字 */
         --ach-meta-c: rgba(255, 236, 232, 0.45); /* 进度区元信息文字 */
-        --ach-bar-grad: linear-gradient(90deg, #ffd23e, #ff9a3e); /* 总进度条渐变 */
+        --ach-bar-grad: linear-gradient(90deg, #ffd23e, #e89041); /* 总进度条渐变 */
         --ach-prog-grad: linear-gradient(90deg, #35e0ff, #39ff6a); /* 卡片进度条渐变 */
         --ach-toast-grad: linear-gradient(120deg, rgba(38, 17, 17, 0.95), rgba(23, 11, 11, 0.95)); /* toast 渐变底 */
         /* ---- 稀有度四档徽章配色（RGB 三元组，与卡片描边/toast 左缘同源）：取值与收编前页内徽章块逐字一致 ---- */
@@ -220,7 +226,7 @@
             border: 3px solid var(--neon-red);
             border-radius: 4px;
             background-color: #1a0f12;
-            box-shadow: 0 0 18px rgba(255, 85, 64, 0.35), inset 0 0 30px rgba(255, 85, 64, 0.06);
+            box-shadow: 0 0 18px rgba(232, 85, 67, 0.35), inset 0 0 30px rgba(232, 85, 67, 0.06);
             /* 边框灯带：与 1024 机台同款三色流光循环 */
             animation: canvasFlow 8s ease-in-out infinite;
             /* 触屏拖动滑块时阻止页面滚动/缩放手势干扰 */
@@ -228,34 +234,40 @@
         }
         /* 边框流光灯带：主题红 → 鎏金 → 暖橙循环（贴合华容道主题色调） */
         @keyframes canvasFlow {
-            0%, 100% { border-color: #ff5540; box-shadow: 0 0 28px rgba(255, 85, 64, 0.4), inset 0 0 40px rgba(255, 85, 64, 0.08); }
+            0%, 100% { border-color: #e85543; box-shadow: 0 0 28px rgba(232, 85, 67, 0.4), inset 0 0 40px rgba(232, 85, 67, 0.08); }
             33% { border-color: #ffd23e; box-shadow: 0 0 32px rgba(255, 210, 62, 0.45), inset 0 0 40px rgba(255, 210, 62, 0.08); }
-            66% { border-color: #ff9a3e; box-shadow: 0 0 32px rgba(255, 154, 62, 0.45), inset 0 0 40px rgba(255, 154, 62, 0.08); }
+            66% { border-color: #e89041; box-shadow: 0 0 32px rgba(255, 154, 62, 0.45), inset 0 0 40px rgba(255, 154, 62, 0.08); }
         }
-        /* ---------- 侧边信息栏 ---------- */
+        /* ---------- 侧边信息栏（推箱子样板同规格）：与棋盘外框等宽等高，
+           三/四行面板 space-between 均匀分布，顶/底边与棋盘外框严格对齐，左右两块方正矩形 ---------- */
         .side-panel {
             display: flex;
             flex-direction: column;
-            gap: 12px;
-            width: 330px;
+            justify-content: space-between; /* 行间空隙均匀分布：顶/底边与棋盘外框严格对齐 */
+            gap: 10px;
+            width: 462px; /* 与棋盘外框等宽等高（456 画布+左右 3px 边框=462，605+6=611） */
+            height: 611px;
         }
-        /* LAYOUT 与 DIFFICULTY 并排：压缩侧栏总高，为末尾逐键键位说明腾出空间；
-           宽度按内容非对称分配——LAYOUT 按钮文案仅四字，收窄为内容自适应宽，
-           DIFFICULTY 占据剩余全部宽度，保证「新手 · 提示+撤销」等长描述不换行 */
+        /* 行面板按内容比例弹性吸收侧栏剩余高度：行间隙不再随内容量摊大成宽缝，统一收敛到 gap 10px 的精致间隔 */
+        .side-panel > * {
+            flex-grow: 1;
+        }
+        /* 侧栏行面板的并排行容器：Row1 STATS+DIFFICULTY；
+           成员宽度用 grow/fit 修饰类显式指定——grow 弹性占满剩余宽，fit 按内容自适应 */
         .options-row {
             display: flex;
-            gap: 12px;
+            gap: 10px;
         }
-        .options-row .panel-box:first-child { flex: 0 0 auto; }
-        .options-row .panel-box:last-child { flex: 1; }
+        .options-row .panel-box.grow { flex: 1; min-width: 0; }
+        .options-row .panel-box.fit { flex: 0 0 auto; }
         .panel-box {
             background: rgba(42, 18, 18, 0.85);
-            border: 1px solid rgba(255, 85, 64, 0.3);
-            border-radius: 8px;
-            padding: 12px;
+            border: 1px solid var(--panel-border-c);
+            border-radius: var(--panel-radius);
+            padding: var(--panel-pad);
         }
         .panel-box h3 {
-            margin: 0 0 8px;
+            margin: 0 0 6px;
             font-family: 'Press Start 2P', monospace;
             font-size: 10px;
             color: var(--neon-red);
@@ -266,7 +278,7 @@
             justify-content: space-between;
             align-items: center;
             margin: 5px 0;
-            font-size: 12px;
+            font-size: 13px;
         }
         .stat-row .label { color: #b08a8a; }
         .stat-row .value {
@@ -274,7 +286,7 @@
             font-size: 11px;
         }
         #moveVal { color: var(--neon-gold); text-shadow: 0 0 8px rgba(255, 210, 62, 0.6); }
-        #timeVal { color: var(--neon-red); text-shadow: 0 0 8px rgba(255, 85, 64, 0.6); }
+        #timeVal { color: var(--neon-red); text-shadow: 0 0 8px rgba(232, 85, 67, 0.6); }
         #bestVal { color: #7dff8a; text-shadow: 0 0 8px rgba(125, 255, 138, 0.6); }
         #hintVal { color: #35e0ff; text-shadow: 0 0 8px rgba(53, 224, 255, 0.6); }
         #rankVal { color: var(--neon-gold); text-shadow: 0 0 8px rgba(255, 210, 62, 0.6); }
@@ -317,7 +329,7 @@
         .keys {
             display: grid;
             grid-template-columns: 1fr 1fr;
-            gap: 2px 12px;
+            gap: 5px 12px;
             align-content: start;
         }
         /* 标题 KEYS 跨双列全宽，独占一行，描述内容不与标题同行 */
@@ -334,9 +346,9 @@
             text-align: center;
             background-color: var(--panel);
             padding: 18px 16px;
-            border-radius: 10px;
-            border: 1px solid rgba(255, 85, 64, 0.4);
-            box-shadow: 0 0 24px rgba(255, 85, 64, 0.25);
+            border-radius: var(--panel-radius);
+            border: 1px solid var(--panel-border-c);
+            box-shadow: 0 0 24px rgba(232, 85, 67, 0.25);
             animation: panelIn 0.3s ease-out; /* 面板入场：display 切换时自动重播 */
         }
         /* 面板入场动画：从略小略上位置淡入落定 */
@@ -360,9 +372,9 @@
         .start-tips {
             margin: 10px 0 0;
             padding: 9px 12px;
-            background: rgba(255, 85, 64, 0.06);
-            border-top: 1px solid rgba(255, 85, 64, 0.35);
-            border-bottom: 1px solid rgba(255, 85, 64, 0.35);
+            background: rgba(232, 85, 67, 0.06);
+            border-top: 1px solid rgba(232, 85, 67, 0.35);
+            border-bottom: 1px solid rgba(232, 85, 67, 0.35);
             border-radius: 6px;
         }
         /* 提示分区标题：主题色小标签 + 右侧延伸线 */
@@ -380,7 +392,7 @@
             content: "";
             flex: 1;
             height: 1px;
-            background: rgba(255, 85, 64, 0.25);
+            background: rgba(232, 85, 67, 0.25);
         }
         /* 玩法条目：整行排版，主题色箭头前缀 */
         .start-tips .tips-row {
@@ -398,7 +410,7 @@
         #newRecord {
             color: var(--neon-red);
             font-weight: bold;
-            text-shadow: 0 0 10px rgba(255, 85, 64, 0.6);
+            text-shadow: 0 0 10px rgba(232, 85, 67, 0.6);
         }
         /* 全局按钮：开始 / 再来一局等主操作按钮（金色主题） */
         button {
@@ -409,7 +421,7 @@
             color: #140a0a;
             background-color: var(--neon-gold);
             border: none;
-            border-radius: 5px;
+            border-radius: var(--btn-radius);
             margin-top: 12px;
             letter-spacing: 2px;
             box-shadow: 0 0 12px rgba(255, 210, 62, 0.45);
@@ -420,12 +432,17 @@
             box-shadow: 0 0 20px rgba(255, 210, 62, 0.7);
         }
         /* ---------- 布局/难度选择与侧栏工具按钮 ---------- */
-        /* 布局列表与难度列表共用竖排样式（间距收窄：6px） */
-        #layoutSelect,
+        /* 难度列表竖排；布局列表 2 列网格（六布局 3 行：单行按钮加高填满侧栏，
+           按钮文档顺序与总数保持不变，klotski.js 按序号取按钮） */
         #diffSelect {
             display: flex;
             flex-direction: column;
             gap: 6px;
+        }
+        #layoutSelect {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 8px;
         }
         /* 布局/难度切换按钮：默认暗红底，选中态红底泛红光；
            margin-top 必须清零覆盖全局 button 的 12px，否则与容器 gap 叠加导致间距过大 */
@@ -433,12 +450,16 @@
         .diff-btn {
             background-color: #3a2222;
             color: #d8b8b8;
-            padding: 8px 14px;
+            padding: 10px 14px;
             font-size: 10px;
             margin-top: 0;
             box-shadow: none;
             /* 按钮文案单行展示：配合 DIFFICULTY 面板加宽，禁止「新手 · 提示+撤销」等长描述折行 */
             white-space: nowrap;
+        }
+        /* 布局按钮落位 2 列网格：文字居中，四字局名单行放得下 */
+        .layout-btn {
+            text-align: center;
         }
         .layout-btn:hover,
         .diff-btn:hover {
@@ -450,11 +471,11 @@
         .diff-btn.active {
             background-color: var(--neon-red);
             color: #140a0a;
-            box-shadow: 0 0 12px rgba(255, 85, 64, 0.5);
+            box-shadow: 0 0 12px rgba(232, 85, 67, 0.5);
         }
         .layout-btn.active:hover,
         .diff-btn.active:hover {
-            box-shadow: 0 0 18px rgba(255, 85, 64, 0.7);
+            box-shadow: 0 0 18px rgba(232, 85, 67, 0.7);
         }
         /* 每日一题布局按钮：右上角「今」金色角标（日期→布局映射每天确定，klotski.js 标记一次） */
         .layout-btn.daily {
@@ -493,7 +514,7 @@
             font-weight: bold;
             text-shadow: 0 0 10px rgba(57, 255, 106, 0.6);
         }
-        /* 侧栏 撤销/重开 工具按钮：并排两枚暗红小按钮 */
+        /* 侧栏 撤销/重开/演示 工具按钮：并排三枚暗红小按钮（推箱子样板同构） */
         .util-row {
             display: flex;
             gap: 8px;
@@ -503,7 +524,7 @@
             margin-top: 0;
             background-color: #3a2222;
             color: #d8b8b8;
-            padding: 8px 0;
+            padding: 11px 0;
             font-size: 10px;
             box-shadow: none;
         }
@@ -545,11 +566,11 @@
             overflow: hidden;
             /* 玻璃质感：半透明底 + 磨砂模糊（呼应大厅卡片玻璃拟态），白缘顶光 + 霓虹描边辉光 */
             background: linear-gradient(160deg, rgba(38, 17, 17, 0.80), rgba(23, 11, 11, 0.80));
-            border: 1px solid rgba(255, 85, 64, 0.35);
-            border-radius: 14px;
+            border: 1px solid var(--panel-border-c);
+            border-radius: var(--panel-radius);
             -webkit-backdrop-filter: blur(14px);
             backdrop-filter: blur(14px);
-            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.10), 0 0 40px rgba(255, 85, 64, 0.25), inset 0 0 60px rgba(0, 0, 0, 0.5);
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.10), 0 0 40px rgba(232, 85, 67, 0.25), inset 0 0 60px rgba(0, 0, 0, 0.5);
             animation: achPanelIn 0.28s ease-out;
         }
         /* 面板入场：略小淡入落定 */
@@ -564,7 +585,7 @@
             justify-content: space-between;
             gap: 12px;
             padding: 14px 18px 10px;
-            border-bottom: 1px solid rgba(255, 85, 64, 0.25);
+            border-bottom: 1px solid rgba(232, 85, 67, 0.25);
         }
         .ach-title {
             font-family: 'Press Start 2P', 'Microsoft YaHei', monospace;
@@ -587,15 +608,15 @@
             font-size: 16px;
             line-height: 1;
             color: #d8b8b8;
-            background: rgba(255, 85, 64, 0.08);
-            border: 1px solid rgba(255, 85, 64, 0.35);
+            background: rgba(232, 85, 67, 0.08);
+            border: 1px solid rgba(232, 85, 67, 0.35);
             border-radius: 6px;
             box-shadow: none;
         }
         .ach-close:hover {
-            background: rgba(255, 85, 64, 0.2);
+            background: rgba(232, 85, 67, 0.2);
             filter: none;
-            box-shadow: 0 0 10px rgba(255, 85, 64, 0.5);
+            box-shadow: 0 0 10px rgba(232, 85, 67, 0.5);
         }
         /* 总进度条：解锁占比一览（金色→暖橙渐变，与画布流光同色系） */
         .ach-progress { padding: 10px 18px 0; }
@@ -608,7 +629,7 @@
         .ach-bar-fill {
             height: 100%;
             width: 0;
-            background: linear-gradient(90deg, #ffd23e, #ff9a3e);
+            background: linear-gradient(90deg, #ffd23e, #e89041);
             box-shadow: 0 0 8px rgba(255, 210, 62, 0.6);
             transition: width 0.35s ease-out;
         }
@@ -630,8 +651,8 @@
             padding: 10px 12px;
             /* 玻璃卡片：白质渐变底 + 顶缘高光（与大厅卡片玻璃拟态同源）；overflow:hidden 裁切光泽带 */
             background: linear-gradient(165deg, rgba(255, 255, 255, 0.10), rgba(255, 255, 255, 0.04));
-            border: 1px solid rgba(255, 85, 64, 0.28);
-            border-radius: 10px;
+            border: 1px solid var(--panel-border-c);
+            border-radius: var(--panel-radius);
             overflow: hidden;
             transition: border-color 0.2s, box-shadow 0.2s;
             /* 瀑布入场：ach-common 渲染时逐卡写入 --i 序号，按序延迟淡入上移 */
@@ -721,8 +742,8 @@
             max-width: 300px;
             padding: 10px 14px;
             background: linear-gradient(120deg, rgba(38, 17, 17, 0.95), rgba(23, 11, 11, 0.95));
-            border: 1px solid rgba(255, 210, 62, 0.5);
-            border-radius: 10px;
+            border: 1px solid rgba(255, 210, 62, 0.4);
+            border-radius: var(--panel-radius);
             box-shadow: 0 0 18px rgba(255, 210, 62, 0.3);
             animation: toastCycle 3.2s ease forwards;
         }
@@ -779,7 +800,7 @@
          非全屏时由页尾 fitStage 脚本缩放至完整落入视口，消除滚动条 -->
     <main id="stage">
     <h1 class="title">
-        <span style="color:#ff5540">华</span><span style="color:#ffd23e">容</span><span style="color:#ff8866">道</span>
+        <span style="color:#e85543">华</span><span style="color:#ffd23e">容</span><span style="color:#ff8866">道</span>
     </h1>
     <div class="layout">
         <div id="gameContainer">
@@ -821,31 +842,21 @@
                 <p>按空格键继续 · 计时已冻结</p>
             </div>
         </div>
-        <!-- 侧边信息栏：STATS 实时统计 / LAYOUT 布局 + DIFFICULTY 难度（并排）/ ACTIONS 撤销重开演示 / KEYS 逐键说明（侧栏末尾） -->
+        <!-- 侧边信息栏四行面板（推箱子样板同规格，与棋盘外框等宽等高顶底对齐）：
+             Row1 STATS 统计 + DIFFICULTY 难度 / Row2 LAYOUT 六布局 2 列网格 /
+             Row3 ACTIONS 撤销重开演示 / Row4 KEYS 逐键说明 -->
         <div class="side-panel">
-            <div class="panel-box">
-                <h3>STATS</h3>
-                <div class="stat-row"><span class="label">步数</span><span class="value" id="moveVal">0</span></div>
-                <div class="stat-row"><span class="label">用时</span><span class="value" id="timeVal">0:00</span></div>
-                <div class="stat-row"><span class="label">最少步</span><span class="value" id="bestVal">--</span></div>
-                <div class="stat-row"><span class="label">提示</span><span class="value" id="hintVal">--</span></div>
-                <div class="stat-row"><span class="label">评级</span><span class="value" id="rankVal">--</span></div>
-            </div>
-            <!-- 布局与难度并排：压缩侧栏总高，为末尾 KEYS 逐键说明腾出空间 -->
             <div class="options-row">
-                <div class="panel-box">
-                    <h3>LAYOUT</h3>
-                    <div id="layoutSelect">
-                        <button class="layout-btn active" data-index="0">横刀立马</button>
-                        <button class="layout-btn" data-index="1">指挥若定</button>
-                        <button class="layout-btn" data-index="2">捷足先登</button>
-                        <button class="layout-btn" data-index="3">过五关</button>
-                        <button class="layout-btn" data-index="4">近在咫尺</button>
-                        <button class="layout-btn" data-index="5">兵临城下</button>
-                    </div>
+                <div class="panel-box grow">
+                    <h3>STATS</h3>
+                    <div class="stat-row"><span class="label">步数</span><span class="value" id="moveVal">0</span></div>
+                    <div class="stat-row"><span class="label">用时</span><span class="value" id="timeVal">0:00</span></div>
+                    <div class="stat-row"><span class="label">最少步</span><span class="value" id="bestVal">--</span></div>
+                    <div class="stat-row"><span class="label">提示</span><span class="value" id="hintVal">--</span></div>
+                    <div class="stat-row"><span class="label">评级</span><span class="value" id="rankVal">--</span></div>
                 </div>
                 <!-- 难度切换：新手（方向提示+撤销+H 提示无限）/ 进阶（默认，H 提示每局 3 次）/ 大师（禁用撤销与 H 提示），不设"无敌"档 -->
-                <div class="panel-box">
+                <div class="panel-box fit">
                     <h3>DIFFICULTY</h3>
                     <div id="diffSelect">
                         <button class="diff-btn" data-index="0" title="选中棋子显示可滑方向提示，可撤销，H 提示无限次">新手 · 提示+撤销</button>
@@ -854,14 +865,28 @@
                     </div>
                 </div>
             </div>
+            <!-- 布局切换：六大经典布局 2 列网格（按钮顺序与总数不变，klotski.js 按序号取按钮），「今」角标标记每日一题 -->
+            <div class="panel-box">
+                <h3>LAYOUT</h3>
+                <div id="layoutSelect">
+                    <button class="layout-btn active" data-index="0">横刀立马</button>
+                    <button class="layout-btn" data-index="1">指挥若定</button>
+                    <button class="layout-btn" data-index="2">捷足先登</button>
+                    <button class="layout-btn" data-index="3">过五关</button>
+                    <button class="layout-btn" data-index="4">近在咫尺</button>
+                    <button class="layout-btn" data-index="5">兵临城下</button>
+                </div>
+            </div>
             <div class="panel-box">
                 <h3>ACTIONS</h3>
                 <div class="util-row">
                     <button id="undoBtn" class="util-btn">撤销(U)</button>
                     <button id="restartBtn" class="util-btn">重开(R)</button>
+                    <!-- 演示最佳解：随时可点或按 P——自动复现当前布局 BFS 最佳解（格步口径，随布局不同）；
+                         通关不计入纪录与评级，演示中再点或再按 P 即中断。推箱子同款三枚并排压缩纵向高度 -->
+                    <button id="demoBtn" class="util-btn"
+                            title="自动演示当前布局的最佳解法（快捷键 P），通关不计入纪录与评级；演示中再点或再按 P 即停止">演示(P)</button>
                 </div>
-                <!-- 演示按钮独占一行：自动复现当前布局 BFS 最佳解（格步口径，随布局不同） -->
-                <button id="demoBtn" class="util-btn" style="margin-top: 8px; width: 100%;" title="自动演示当前布局的最佳解法（P 键），通关不计入纪录与评级">演示最佳解(P)</button>
             </div>
             <!-- KEYS 末尾双列网格：逐键一行拆分，方向键与 WASD 合并描述，底边按内容自然收尾 -->
             <div class="panel-box keys">

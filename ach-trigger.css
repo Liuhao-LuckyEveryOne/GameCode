@@ -247,7 +247,7 @@
     color: rgb(var(--ach-accent));
     background: rgba(var(--ach-accent), 0.08);
     border: 1px solid rgba(var(--ach-accent), 0.4);
-    border-radius: 8px;
+    border-radius: var(--btn-radius, 4px); /* 全厅统一按钮圆角（token 缺省时兜底 4px） */
     box-shadow: none;
 }
 .ach-close:hover {

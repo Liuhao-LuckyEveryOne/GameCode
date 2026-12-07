@@ -2,8 +2,8 @@
 <!-- ==================================================================
      俄罗斯方块游戏页
      结构：左上角成就墙入口 → 右上角固定按钮（音效开关 / 全屏）→ TETRIS 彩色标题 →
-          主布局（左：280×560 棋盘 + 三块遮罩；右：侧边信息栏
-          HOLD 暂存预览 150×120 / NEXT 后续三块预览 150×240 / STATS / KEYS）
+          主布局（左：280×560 棋盘 + 三块遮罩；右：辅助说明栏（566px 与棋盘外框等高，三行纵排均布：
+          Row1 HOLD/STATS 列 + NEXT 竖条并排 / Row2 DIFFICULTY / Row3 KEYS））
      脚本：audio.js 公共音效库 / fx.js 画布与特效库 / fullscreen.js 全屏控制 /
           ach-common.js 共享成就系统 / gamepad.js 手柄支持 / tetris.js 游戏逻辑（含 7-bag / Hold / SRS / Lock Delay / DAS-ARR / 成就）
      共享：ach-trigger.css / ach-trigger.js 金杯成就墙触发器（点击等效按 V 开合成就墙）
@@ -26,6 +26,11 @@
             --neon-blue: #35e0ff;
             --neon-yellow: #ffd23e;
             --text: #e8feff;
+            /* ---- 全厅统一排版 token：面板圆角/按钮圆角/面板边框/面板内边距（与推箱子样板页同规格） ---- */
+            --panel-radius: 6px;
+            --btn-radius: 4px;
+            --panel-border-c: rgba(53, 224, 255, 0.35);
+            --panel-pad: 10px;
         /* ---- 成就墙皮肤主题映射（Wave2 收编）：本页仅留取值行，规则本体统一在 ach-trigger.css 收编层，取值与原页内皮肤逐字一致 ---- */
         --ach-accent: 53, 224, 255; /* 主题色 RGB 三元组：面板描边/辉光、关闭键、脚注、副标题 */
         --ach-sec: 53, 224, 255; /* 次主题色 RGB 三元组：计数文本 */
@@ -185,11 +190,11 @@
         }
         /* 每个字母带自身颜色的霓虹光晕 */
         h1.title span { text-shadow: 0 0 16px currentColor; }
-        /* ---------- 主布局：左侧棋盘容器 + 右侧侧边信息栏 ---------- */
+        /* ---------- 主布局：左侧棋盘容器 + 右侧辅助说明栏 ---------- */
         .layout {
             display: flex;
             gap: 18px;
-            align-items: flex-start; /* 侧栏顶边与游戏区外框顶边对齐，底边按内容自然收尾 */
+            align-items: flex-start; /* 侧栏与游戏区外框等高（566px），顶/底边严格对齐（全厅统一样板） */
         }
         /* 游戏容器（遮罩层相对其定位）与主画布：280×560，10×20 格、格 28px */
         #gameContainer { position: relative; }
@@ -214,51 +219,87 @@
             33% { border-color: #3e8aff; box-shadow: 0 0 32px rgba(62, 138, 255, 0.45), inset 0 0 40px rgba(62, 138, 255, 0.08); }
             66% { border-color: #2fffd8; box-shadow: 0 0 32px rgba(47, 255, 216, 0.45), inset 0 0 40px rgba(47, 255, 216, 0.08); }
         }
-        /* ---------- 侧边信息栏：两列网格布局 ----------
-           左列 HOLD/STATS 纵向堆叠、右列 NEXT 竖条跨两行、底行 KEYS 通栏，
-           整体高度压缩至 ~430px（低于游戏画布 566px），使 .layout 高度由游戏区主导：
-           全屏缩放比不再被侧栏卡死（1080p 下 ~1.65，原 ~1.14），说明区占屏比同步下降 */
+        /* ---------- 侧边信息栏：三行纵排，与棋盘外框（286×566）等高均布 ----------
+           高度 = 566px（画布 560 + 3px 边框×2），顶/底边严格对齐（全厅统一样板）；
+           宽度 354px 宽于棋盘外框 286px：HOLD/NEXT 预览画布 150px 逻辑尺寸由 tetris.js
+           常量硬编码（PREVIEW_CELL 固定，缩窄会裁切预览块），两画布并排的最小宽度即 354px，
+           仍窄于旧版两列网格的 368px，.layout 整体宽度不增反降；
+           Row1 左列 HOLD/STATS 纵向堆叠 + 右侧 NEXT 竖条 / Row2 DIFFICULTY 通栏 / Row3 KEYS 通栏 */
         .side-panel {
-            display: grid;
-            grid-template-columns: 178px 178px;
-            gap: 12px;
-            grid-template-areas:
-                "hold next"
-                "stats next"
-                "keys keys";
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            gap: 10px;
+            width: 354px;
+            height: 566px;
         }
-        .hold-box  { grid-area: hold; }
-        .next-box  { grid-area: next; }
-        .stats-box { grid-area: stats; }
-        .keys      { grid-area: keys; }
+        /* 行面板按内容比例弹性吸收侧栏剩余高度：行间隙不再随内容量摊大成宽缝，统一收敛到 gap 10px 的精致间隔 */
+        .side-panel > * {
+            flex-grow: 1;
+        }
+        /* Row1 并排行：左列（fit）+ NEXT（grow），成员间 10px 间隙 */
+        .options-row {
+            display: flex;
+            gap: 10px;
+            align-items: stretch;
+        }
+        /* 左列：HOLD/STATS 两盒纵排堆叠，宽度按预览画布盒收缩（150 + 面板内边距 20 + 边框 2） */
+        .panel-col {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            flex: 0 0 auto;
+            width: 172px;
+        }
+        /* Row1 主预览行不参与侧栏余量弹性分配：行高由预览画布精确推导
+           （HOLD 盒 171 + gap 10 + STATS 盒 128 = 309），保证画布黑影精确贴合面板底边不留隙 */
+        .side-panel > .options-row {
+            flex-grow: 0;
+        }
+        /* 左列两盒弹性均分列高：保证 HOLD 盒 + STATS 盒总高恰好填满左列（309），
+           STATS 盒底边与 NEXT 竖条底边齐平，消除列底残缝 */
+        .panel-col > .panel-box {
+            flex-grow: 1;
+        }
+        /* NEXT 竖条：占满左列之外余宽；纵向 flex 使画布在被拉高的面板内垂直居中，消除底部空白 */
+        .next-box {
+            flex: 1;
+            min-width: 0;
+            display: flex;
+            flex-direction: column;
+        }
         .panel-box {
             background: rgba(18, 42, 42, 0.85);
-            border: 1px solid rgba(53, 224, 255, 0.3);
-            border-radius: 8px;
-            padding: 12px;
+            border: 1px solid var(--panel-border-c);
+            border-radius: var(--panel-radius);
+            padding: var(--panel-pad);
         }
         .panel-box h3 {
-            margin: 0 0 8px;
+            margin: 0 0 6px;
             font-family: 'Press Start 2P', monospace;
             font-size: 10px;
             color: var(--neon-blue);
             letter-spacing: 2px;
         }
-        /* HOLD 暂存预览画布：固定 CSS 逻辑尺寸，FX.setupCanvas 据此设置物理分辨率 */
+        /* HOLD 暂存预览画布：固定 CSS 逻辑尺寸，FX.setupCanvas 据此设置物理分辨率；
+           133 = 左列高 309 - 两盒间 gap 10 - STATS 盒内容高 128 后 HOLD 盒 171 的画布区
+           （171 - 上下内边距 20 - 上下边框 2 - 标题行 16），黑影底边贴合面板不留隙 */
         #holdCanvas {
             display: block;
             margin: 0 auto;
             width: 150px;
-            height: 120px;
+            height: 133px;
             background: #0f1a1a;
             border-radius: 4px;
         }
-        /* NEXT 后续三块预览画布：固定 CSS 逻辑尺寸 150×240（纵向均分为三条预览带） */
+        /* NEXT 后续三块预览画布：固定 CSS 逻辑尺寸 150×271（纵向均分为三条预览带）；
+           271 = Row1 高 309 - 上下内边距 20 - 上下边框 2 - 标题行 16，与 HOLD 画布顶缘齐平、底边贴盒底，
+           margin 0 auto：水平居中，黑影区域与面板等高不留空白 */
         #nextCanvas {
             display: block;
             margin: 0 auto;
             width: 150px;
-            height: 240px;
+            height: 271px;
             background: #0f1a1a;
             border-radius: 4px;
         }
@@ -266,8 +307,8 @@
             display: flex;
             justify-content: space-between;
             align-items: center;
-            margin: 3px 0; /* 收紧行距，配合两列布局降低侧栏高度 */
-            font-size: 12px;
+            margin: 5px 0;
+            font-size: 13px; /* 样板规格：统计行 13px，与推箱子/贪吃蛇页一致 */
         }
         .stat-row .label { color: #8a8ab0; }
         .stat-row .value {
@@ -278,15 +319,15 @@
         #levelVal { color: var(--neon-pink); text-shadow: 0 0 8px rgba(255, 62, 165, 0.6); }
         #linesVal { color: var(--neon-green); text-shadow: 0 0 8px rgba(57, 255, 106, 0.6); }
         #highVal { color: var(--neon-yellow); text-shadow: 0 0 8px rgba(255, 210, 62, 0.6); }
-        /* 键位说明：通栏双列网格，10 条键位压缩为 5 行，显著降低说明区高度占比 */
+        /* 键位说明：通栏双列网格（全厅样板规格），10 条键位压缩为 5 行 */
         .keys {
             display: grid;
             grid-template-columns: 1fr 1fr;
-            gap: 3px 14px;
+            gap: 5px 12px;
             align-content: start;
         }
         .keys h3 { grid-column: 1 / -1; } /* 标题占满通栏 */
-        .keys p { margin: 0; font-size: 11px; color: #b8b8d8; white-space: nowrap; }
+        .keys p { margin: 0; font-size: 12px; color: #b8b8d8; white-space: nowrap; }
         .keys b { color: var(--neon-blue); font-weight: normal; }
         /* ---------- 遮罩层 ---------- */
         #startScreen, #gameOverScreen, #pauseScreen {
@@ -298,8 +339,8 @@
             text-align: center;
             background-color: var(--panel);
             padding: 18px 16px;
-            border-radius: 10px;
-            border: 1px solid rgba(53, 224, 255, 0.4);
+            border-radius: var(--panel-radius);
+            border: 1px solid var(--panel-border-c);
             box-shadow: 0 0 24px rgba(53, 224, 255, 0.25);
             animation: panelIn 0.3s ease-out; /* 面板入场：display 切换时自动重播 */
         }
@@ -311,7 +352,7 @@
         /* 遮罩标题：主题蓝色 + 霓虹光晕 */
         h2 { margin: 0 0 10px; font-size: 20px; letter-spacing: 4px; color: var(--neon-blue); text-shadow: 0 0 12px rgba(53, 224, 255, 0.6); }
         p { margin: 6px 0; font-size: 13px; color: #b8b8d8; }
-        /* ---------- 开始面板美化：英文副题 / 提示信息块 / 难度标签 ---------- */
+        /* ---------- 开始面板美化：英文副题 / 提示信息块（难度选择已迁至右侧侧栏） ---------- */
         #startScreen h2 { margin-bottom: 6px; }
         .start-sub {
             margin: 0 0 10px;
@@ -359,12 +400,6 @@
             color: var(--neon-blue);
             font-size: 11px;
         }
-        .diff-label {
-            margin: 12px 0 0;
-            font-size: 11px;
-            letter-spacing: 2px;
-            color: #8a8ab0;
-        }
         #newRecord {
             color: var(--neon-pink);
             font-weight: bold;
@@ -379,7 +414,7 @@
             color: #0a1414;
             background-color: var(--neon-blue);
             border: none;
-            border-radius: 5px;
+            border-radius: var(--btn-radius);
             margin-top: 12px;
             letter-spacing: 2px;
             box-shadow: 0 0 12px rgba(53, 224, 255, 0.45);
@@ -389,17 +424,22 @@
             filter: brightness(1.15);
             box-shadow: 0 0 20px rgba(53, 224, 255, 0.7);
         }
-        /* ---------- 难度选择 ---------- */
+        /* ---------- 难度选择：data-drop=自然下落间隔ms、data-mult=计分倍率、data-invincible=无敌模式标记 ----------
+           难度组自开始遮罩迁入侧栏（与推箱子/华容道样板同款常驻可见），通栏行内四档均分、按钮加高至样板规格；
+           margin-top 清零：面板内不需要全局 button 为遮罩流式布局预留的顶部间距 */
         #difficultySelect {
             display: flex;
             gap: 8px;
-            justify-content: center;
-            margin-top: 12px;
+        }
+        #difficultySelect .difficulty-btn {
+            flex: 1;
+            min-width: 0;
+            margin-top: 0;
         }
         .difficulty-btn {
             background-color: #2a2a4a;
             color: #b8b8d8;
-            padding: 8px 14px;
+            padding: 10px 14px;
             font-size: 10px;
             box-shadow: none;
         }
@@ -491,7 +531,7 @@
         <div id="gameContainer">
             <!-- 游戏主画布：280×560（10×20 格），tetris.js 在其上绘制棋盘、方块与幽灵投影 -->
             <canvas id="gameCanvas" width="280" height="560"></canvas>
-            <!-- 开始遮罩：默认显示，含难度选择（data-drop=自然下落间隔ms、data-mult=计分倍率、data-invincible=无敌模式标记）与开始按钮 -->
+            <!-- 开始遮罩：默认显示，难度选择已迁至右侧辅助说明栏（DIFFICULTY 面板，全厅统一样板），此处仅保留玩法提示与开始按钮 -->
             <div id="startScreen">
                 <h2>俄罗斯方块</h2>
                 <p class="start-sub">TETRIS</p>
@@ -502,14 +542,6 @@
                     <div class="tips-row rule">连续 Tetris / T-SPIN 触发 B2B 1.5 倍加分</div>
                     <div class="tips-row rule">一次消行清空棋盘触发 ALL CLEAR 大奖</div>
                     <div class="tips-row rule">方块堆到顶部即结束</div>
-                </div>
-                <p class="diff-label">选择难度</p>
-                <div id="difficultySelect">
-                    <!-- 无敌档：下落间隔与倍率取简单档最宽松值，堆到顶时清空整个棋盘继续而非结束游戏 -->
-                    <button class="difficulty-btn" data-drop="700" data-mult="1" data-invincible="1">无敌</button>
-                    <button class="difficulty-btn" data-drop="700" data-mult="1">简单</button>
-                    <button class="difficulty-btn active" data-drop="600" data-mult="2">中等</button>
-                    <button class="difficulty-btn" data-drop="450" data-mult="3">困难</button>
                 </div>
                 <button id="startBtn">开始游戏</button>
             </div>
@@ -528,25 +560,44 @@
             </div>
             <!-- 成就墙已升级为全屏 DOM 覆盖层：页面仅留 body 末尾 #achWall 锚元素，整墙 DOM 由共享库 ach-common.js 运行时构建（V/Esc 开合，解锁 toast 走 #achToastStack） -->
         </div>
-        <!-- 侧边信息栏：HOLD 暂存预览 / NEXT 后续三块预览 / STATS 实时统计 / KEYS 键位说明 -->
+        <!-- 辅助说明栏：与棋盘外框等高（566px）三行纵排 space-between 均布——
+             Row1 HOLD/STATS 列 + NEXT 竖条并排 / Row2 DIFFICULTY 通栏 / Row3 KEYS 通栏 -->
         <div class="side-panel">
-            <div class="panel-box hold-box">
-                <h3>HOLD</h3>
-                <!-- 暂存预览画布：150×120，由 tetris.js 绘制（C/Shift 暂存当前方块） -->
-                <canvas id="holdCanvas" width="150" height="120"></canvas>
+            <!-- Row1：主预览行——左列 HOLD + STATS 纵向堆叠，右侧 NEXT 竖条占满余宽 -->
+            <div class="options-row">
+                <div class="panel-col">
+                    <div class="panel-box hold-box">
+                        <h3>HOLD</h3>
+                        <!-- 暂存预览画布：150×120，由 tetris.js 绘制（C/Shift 暂存当前方块） -->
+                        <canvas id="holdCanvas" width="150" height="133"></canvas>
+                    </div>
+                    <div class="panel-box stats-box">
+                        <h3>STATS</h3>
+                        <div class="stat-row"><span class="label">分数</span><span class="value" id="scoreVal">0</span></div>
+                        <div class="stat-row"><span class="label">等级</span><span class="value" id="levelVal">1</span></div>
+                        <div class="stat-row"><span class="label">行数</span><span class="value" id="linesVal">0</span></div>
+                        <div class="stat-row"><span class="label">最高分</span><span class="value" id="highVal">0</span></div>
+                    </div>
+                </div>
+                <div class="panel-box next-box">
+                    <h3>NEXT</h3>
+                    <!-- 后续三块预览画布：150×240，由 tetris.js 纵向依次绘制三块 -->
+                    <canvas id="nextCanvas" width="150" height="271"></canvas>
+                </div>
             </div>
-            <div class="panel-box next-box">
-                <h3>NEXT</h3>
-                <!-- 后续三块预览画布：150×240，由 tetris.js 纵向依次绘制三块 -->
-                <canvas id="nextCanvas" width="150" height="240"></canvas>
+            <!-- Row2：难度面板——难度组自开始遮罩迁入侧栏（与推箱子/华容道样板同款常驻可见），
+                 按钮 DOM 顺序/数量/class/data-* 保持原样，JS 经 #difficultySelect 容器按 id 绑定不受迁移影响 -->
+            <div class="panel-box">
+                <h3>DIFFICULTY</h3>
+                <div id="difficultySelect">
+                    <!-- 无敌档：下落间隔与倍率取简单档最宽松值，堆到顶时清空整个棋盘继续而非结束游戏 -->
+                    <button class="difficulty-btn" data-drop="700" data-mult="1" data-invincible="1">无敌</button>
+                    <button class="difficulty-btn" data-drop="700" data-mult="1">简单</button>
+                    <button class="difficulty-btn active" data-drop="600" data-mult="2">中等</button>
+                    <button class="difficulty-btn" data-drop="450" data-mult="3">困难</button>
+                </div>
             </div>
-            <div class="panel-box stats-box">
-                <h3>STATS</h3>
-                <div class="stat-row"><span class="label">分数</span><span class="value" id="scoreVal">0</span></div>
-                <div class="stat-row"><span class="label">等级</span><span class="value" id="levelVal">1</span></div>
-                <div class="stat-row"><span class="label">行数</span><span class="value" id="linesVal">0</span></div>
-                <div class="stat-row"><span class="label">最高分</span><span class="value" id="highVal">0</span></div>
-            </div>
+            <!-- Row3：键位说明通栏 -->
             <div class="panel-box keys">
                 <h3>KEYS</h3>
                 <p><b data-code="ArrowUp">↑</b> / <b data-code="KeyW">W</b> / <b data-code="KeyX">X</b> 顺时针旋转</p>

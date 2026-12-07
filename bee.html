@@ -2,8 +2,9 @@
 <!-- ==================================================================
      小蜜蜂游戏页（固定射击）
      结构：左上角成就墙入口 → 右上角音效开关/全屏切换 → 标题 →
-          主布局（左侧游戏容器：480×560 画布 + 开始/结束/暂停三块遮罩 +
-          右侧 STATS 记分面板 + KEYS 键位说明栏）
+          主布局（左侧游戏容器：480×560 画布 + 开始/结束/暂停三块遮罩；右侧侧边信息栏
+          宽随内容自适应、高与棋盘外框 560 对齐，两行面板：Row1 STATS 得分·波次·生命·最高分 /
+          Row2 KEYS 键位说明）
      玩法：蜂群横移下压 + 随机俯冲 + 精英蜂 + 每 5 波 Boss 战；
           特殊蜂种（分裂蜂/自爆蜂）+ 事件波（俯冲潮/精英阵）；
           道具 7 种（火力/护盾/1UP/炸弹/时停/磁铁/激光）；
@@ -33,6 +34,11 @@
             --neon-blue: #35e0ff;
             --neon-yellow: #ffd23e;
             --text: #ffe8f3;
+            /* ---- 全厅统一排版 token：面板圆角/按钮圆角/面板边框/面板内边距（与推箱子样板页同规格） ---- */
+            --panel-radius: 6px;
+            --btn-radius: 4px;
+            --panel-border-c: rgba(255, 62, 165, 0.35);
+            --panel-pad: 10px;
         /* ---- 成就墙皮肤主题映射（Wave2 收编）：本页仅留取值行，规则本体统一在 ach-trigger.css 收编层，取值与原页内皮肤逐字一致 ---- */
         --ach-accent: 255, 62, 165; /* 主题色 RGB 三元组：面板描边/辉光、关闭键、脚注、副标题 */
         --ach-wall-bg: rgba(12, 7, 10, 0.78); /* 遮罩底色 */
@@ -188,11 +194,11 @@
             text-shadow: 0 0 16px rgba(255, 62, 165, 0.7);
             margin: 0 0 18px;
         }
-        /* ---------- 主布局：左侧游戏容器 + 右侧 STATS/KEYS 侧栏 ---------- */
+        /* ---------- 主布局：左侧游戏容器 + 右侧侧边信息栏（宽随内容、高与棋盘外框对齐） ---------- */
         .layout {
             display: flex;
             gap: 18px;
-            align-items: flex-start; /* 侧栏顶边与游戏区外框顶边对齐，底边按内容自然收尾 */
+            align-items: flex-start; /* 侧栏宽随内容、高与棋盘外框 560 对齐，顶/底边严格对齐 */
         }
         /* ---------- 游戏容器（遮罩层相对其定位） ---------- */
         #gameContainer { position: relative; }
@@ -277,7 +283,7 @@
             color: var(--text);
             background: transparent;
             border: 1px solid rgba(232, 232, 255, 0.35);
-            border-radius: 5px;
+            border-radius: var(--btn-radius);
             letter-spacing: 2px;
             box-shadow: none;
         }
@@ -302,8 +308,8 @@
             text-align: center;
             background-color: var(--panel);
             padding: 22px;
-            border-radius: 10px;
-            border: 1px solid rgba(255, 62, 165, 0.4);
+            border-radius: var(--panel-radius);
+            border: 1px solid var(--panel-border-c);
             box-shadow: 0 0 24px rgba(255, 62, 165, 0.25);
             animation: panelIn 0.3s ease-out; /* 面板入场：display 切换时自动重播 */
         }
@@ -377,7 +383,7 @@
             color: #140a0f;
             background-color: var(--neon-pink);
             border: none;
-            border-radius: 5px;
+            border-radius: var(--btn-radius);
             margin-top: 12px;
             letter-spacing: 2px;
             box-shadow: 0 0 12px rgba(255, 62, 165, 0.45);
@@ -387,39 +393,66 @@
             filter: brightness(1.15);
             box-shadow: 0 0 20px rgba(255, 62, 165, 0.7);
         }
-        /* ---------- 右侧侧栏：STATS 记分框 + KEYS 键位框（KEYS 仿俄罗斯方块页，粉色主题） ---------- */
+        /* ---------- 右侧侧栏：STATS 记分框 + KEYS 键位框（全厅统一版式，推箱子页样板同规格，粉色主题） ----------
+           宽随内容自适应（max-content，各面板行默认拉伸至最宽行宽等宽），min-width 180 兜底留出呼吸冗余（按展示效果取值）；
+           高锁定棋盘外框高（画布为全局 border-box：3px 边框计入 CSS 宽高，外框即 560），
+           行面板纵向 space-between 均匀分布，顶/底边与棋盘外框严格对齐 */
         .side-panel {
             display: flex;
             flex-direction: column;
-            gap: 12px;
-            width: 190px;
+            justify-content: space-between; /* 行间隙均匀：顶/底边与棋盘外框严格对齐 */
+            gap: 10px;
+            width: max-content;
+            min-width: 180px; /* 内容首选宽仅 125，按展示效果取值：150 时最长 KEYS 行贴边，180 后统计行间距舒适（四档截图目测优选） */
+            height: 560px; /* 画布 border-box 外框高 */
+        }
+        /* 行面板按内容比例弹性吸收侧栏剩余高度：行间隙不再随内容量摊大成宽缝，统一收敛到 gap 10px 的精致间隔 */
+        .side-panel > * {
+            flex-grow: 1;
         }
         .panel-box {
             background: rgba(42, 18, 26, 0.85);
-            border: 1px solid rgba(255, 62, 165, 0.3);
-            border-radius: 8px;
-            padding: 12px;
+            border: 1px solid var(--panel-border-c);
+            border-radius: var(--panel-radius);
+            padding: var(--panel-pad);
         }
         .panel-box h3 {
-            margin: 0 0 8px;
+            margin: 0 0 6px;
             font-family: 'Press Start 2P', monospace;
             font-size: 10px;
             color: var(--neon-pink);
             letter-spacing: 2px;
         }
+        /* 面板内容区：行面板按内容自然高度排布（不再拉伸摊匀），成员纵排 */
+        .box-fill {
+            display: flex;
+            flex-direction: column;
+        }
+        /* KEYS 内容区：本页侧栏仅两行面板、内容量薄，行距与统计行同步放宽形成
+           HUD 式呼吸感以自然填满外框（列距 12px 行距 10px），键位条目单行展示 */
+        .box-fill.keys {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 10px 12px;
+            align-content: start;
+        }
+        /* 统计行：本页内容量薄，以行内 padding 代替外边距形成 HUD 式呼吸感（与 KEYS 行距同节奏） */
         .stat-row {
             display: flex;
             justify-content: space-between;
             align-items: center;
-            margin: 5px 0;
-            font-size: 12px;
+            margin: 0;
+            padding: 12px 0;
+            font-size: 13px;
         }
         .stat-row .label { color: #8a8ab0; }
         .stat-row .value {
             font-family: 'Press Start 2P', monospace;
-            font-size: 10px;
+            font-size: 11px;
+            min-width: 7ch; /* 预留 7 位数字宽度：分数/最高分增长时值域有冗余，面板不随数值位数变宽抖动 */
+            text-align: right; /* 值右对齐：位数不足时数字仍贴右缘成列，不随位数左飘 */
         }
-        .keys p { margin: 4px 0; font-size: 12px; color: #b8b8d8; }
+        .keys p { margin: 0; padding: 12px 0; font-size: 12px; line-height: 1.4; color: #b8b8d8; }
         .keys b { color: var(--neon-pink); font-weight: normal; }
         /* ===================== 成就墙（共享库 ach-common.js 驱动，bee 粉金皮肤） ===================== */
         /* 遮罩：全屏半透明黑底 + 毛玻璃，flex 居中成就面板；z-20 压过全部游戏 UI（光带 6 / 固定按钮 10） */
@@ -445,7 +478,7 @@
             /* 玻璃质感：半透明底 + 磨砂模糊（呼应大厅卡片玻璃拟态），白缘顶光 + 霓虹描边辉光 */
             background: linear-gradient(160deg, rgba(40, 17, 28, 0.80), rgba(24, 10, 16, 0.80));
             border: 1px solid rgba(255, 62, 165, 0.35);
-            border-radius: 14px;
+            border-radius: var(--panel-radius);
             -webkit-backdrop-filter: blur(14px);
             backdrop-filter: blur(14px);
             box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.10), 0 0 40px rgba(255, 62, 165, 0.25), inset 0 0 60px rgba(0, 0, 0, 0.5);
@@ -529,8 +562,8 @@
             padding: 10px 12px;
             /* 玻璃卡片：白质渐变底 + 顶缘高光（与大厅卡片玻璃拟态同源）；overflow:hidden 裁切光泽带 */
             background: linear-gradient(165deg, rgba(255, 255, 255, 0.10), rgba(255, 255, 255, 0.04));
-            border: 1px solid rgba(255, 62, 165, 0.28);
-            border-radius: 10px;
+            border: 1px solid var(--panel-border-c);
+            border-radius: var(--panel-radius);
             overflow: hidden;
             transition: border-color 0.2s, box-shadow 0.2s;
             /* 卡片入场：共享库按索引写入 --i，逐张错峰浮现（减弱动态时在下方媒体查询关闭） */
@@ -620,8 +653,8 @@
             max-width: 300px;
             padding: 10px 14px;
             background: linear-gradient(120deg, rgba(40, 17, 28, 0.95), rgba(24, 10, 16, 0.95));
-            border: 1px solid rgba(255, 210, 62, 0.5);
-            border-radius: 10px;
+            border: 1px solid rgba(255, 210, 62, 0.4);
+            border-radius: var(--panel-radius);
             box-shadow: 0 0 18px rgba(255, 210, 62, 0.3);
             animation: toastCycle 3.2s ease forwards;
         }
@@ -731,23 +764,29 @@
                 <p id="pauseRestoreTip" style="display: none;">已恢复上次进度</p>
             </div>
         </div>
-        <!-- 侧边信息栏：STATS 记分面板（bee.js 按 id 实时刷新）+ KEYS 键位面板 -->
+        <!-- 侧边信息栏：宽随内容自适应、高与棋盘外框 560 对齐，两行面板顶/底边严格对齐；
+             STATS 记分面板（bee.js 按 id 实时刷新）与 KEYS 键位面板各占一行
+             （bee.js 仅按 id 取统计元素、按 .diff-btn 取开始遮罩内难度按钮，侧栏 DOM 结构可自由包装） -->
         <div class="side-panel">
             <div class="panel-box">
                 <h3>STATS</h3>
-                <div class="stat-row"><span class="label">得分</span><span class="value" id="score">SCORE 0</span></div>
-                <div class="stat-row"><span class="label">波次</span><span class="value" id="wave">WAVE 1</span></div>
-                <div class="stat-row"><span class="label">生命</span><span class="value" id="lives">LIVES 3</span></div>
-                <div class="stat-row"><span class="label">最高</span><span class="value" id="highScore">HI 0</span></div>
+                <div class="box-fill">
+                    <div class="stat-row"><span class="label">得分</span><span class="value" id="score">SCORE 0</span></div>
+                    <div class="stat-row"><span class="label">波次</span><span class="value" id="wave">WAVE 1</span></div>
+                    <div class="stat-row"><span class="label">生命</span><span class="value" id="lives">LIVES 3</span></div>
+                    <div class="stat-row"><span class="label">最高</span><span class="value" id="highScore">HI 0</span></div>
+                </div>
             </div>
-            <div class="panel-box keys">
+            <div class="panel-box">
                 <h3>KEYS</h3>
-                <p><b data-code="ArrowLeft">←</b> / <b data-code="KeyA">A</b> 向左</p>
-                <p><b data-code="ArrowRight">→</b> / <b data-code="KeyD">D</b> 向右</p>
-                <p><b data-code="Space">空格</b> 射击</p>
-                <p><b data-code="ShiftLeft">Shift</b> 冲刺</p>
-                <p><b data-code="KeyV">V</b> 成就墙 / Esc 关</p>
-                <p><b data-code="KeyP">P</b> 暂停/继续</p>
+                <div class="keys box-fill">
+                    <p><b data-code="ArrowLeft">←</b> / <b data-code="KeyA">A</b> 向左</p>
+                    <p><b data-code="ArrowRight">→</b> / <b data-code="KeyD">D</b> 向右</p>
+                    <p><b data-code="Space">空格</b> 射击</p>
+                    <p><b data-code="ShiftLeft">Shift</b> 冲刺</p>
+                    <p><b data-code="KeyV">V</b> 成就墙 / Esc 关</p>
+                    <p><b data-code="KeyP">P</b> 暂停/继续</p>
+                </div>
             </div>
         </div>
     </div>

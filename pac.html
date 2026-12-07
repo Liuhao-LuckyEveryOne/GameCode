@@ -2,8 +2,9 @@
 <!-- ==================================================================
      吃豆人游戏页
      结构：左上角成就墙入口 → 右上角固定按钮（音效开关 / 全屏）→ PAC-MAN 彩色标题 →
-          主布局（左：456×504 迷宫画布 + 三块遮罩；右：侧边信息栏
-          LIVES 剩余生命 150×36 / STATS 分数·关卡·最高分 / KEYS 键位与得分说明）
+          主布局（左：456×504 迷宫画布 + 三块遮罩；右：侧边信息栏宽随内容自适应、高与棋盘外框 510 对齐，
+          三行面板：Row1 LIVES 剩余生命 150×36 + STATS 分数·关卡·最高分并排 /
+          Row2 KEYS 键位说明 / Row3 SCORE 得分说明）
      脚本：audio.js 公共音效库 / fx.js 全局特效库（成就解锁烟花）/ fullscreen.js 全屏控制 / gamepad.js 手柄支持 / pac.js 游戏逻辑
      共享：ach-common.js 共享成就系统（存档/迁移/解锁演出/成就墙/V-Esc 开合）/
           ach-trigger.css / ach-trigger.js 金杯成就墙触发器（点击等效按 V 开合成就墙）
@@ -26,6 +27,11 @@
             --neon-blue: #35e0ff;
             --neon-yellow: #ffd23e;
             --text: #fff8e8;
+            /* ---- 全厅统一排版 token：面板圆角/按钮圆角/面板边框/面板内边距（与推箱子样板页同规格） ---- */
+            --panel-radius: 6px;
+            --btn-radius: 4px;
+            --panel-border-c: rgba(255, 210, 62, 0.35);
+            --panel-pad: 10px;
         /* ---- 成就墙皮肤主题映射（Wave2 收编）：本页仅留取值行，规则本体统一在 ach-trigger.css 收编层，取值与原页内皮肤逐字一致 ---- */
         --ach-accent: 255, 210, 62; /* 主题色 RGB 三元组：面板描边/辉光、关闭键、脚注、副标题 */
         --ach-sec: 53, 224, 255; /* 次主题色 RGB 三元组：计数文本 */
@@ -189,7 +195,7 @@
         .layout {
             display: flex;
             gap: 18px;
-            align-items: flex-start; /* 侧栏顶边与游戏区外框顶边对齐，底边按内容自然收尾 */
+            align-items: flex-start; /* 侧栏宽随内容、高与棋盘外框 510 对齐，顶/底边严格对齐 */
         }
         /* 游戏容器（遮罩层相对其定位）与迷宫画布：456×504，黄色霓虹边框 */
         #gameContainer { position: relative; }
@@ -216,25 +222,54 @@
             33% { border-color: #ff9a3e; box-shadow: 0 0 32px rgba(255, 154, 62, 0.45), inset 0 0 40px rgba(255, 154, 62, 0.08); }
             66% { border-color: #ffe98a; box-shadow: 0 0 32px rgba(255, 233, 138, 0.45), inset 0 0 40px rgba(255, 233, 138, 0.08); }
         }
-        /* ---------- 侧边信息栏 ---------- */
+        /* ---------- 侧边信息栏（全厅统一版式，推箱子页样板同规格） ----------
+           宽随内容自适应（max-content，各面板行默认拉伸至最宽行宽等宽），min-width 290 兜底留出呼吸冗余；
+           高 = 504 画布 + 上下 3px 边框 = 510，行面板纵向 space-between 均匀分布，顶/底边与棋盘外框严格对齐 */
         .side-panel {
             display: flex;
             flex-direction: column;
-            gap: 12px;
-            width: 190px;
+            justify-content: space-between; /* 行间隙均匀：顶/底边与棋盘外框严格对齐 */
+            gap: 10px;
+            width: max-content;
+            min-width: 290px; /* 内容首选宽 264，下限兜底给面板行留出呼吸冗余（与小蜜蜂/贪吃蛇页同款策略） */
+            height: 510px; /* 画布 504 + 上下 3px 边框 */
         }
+        /* 行面板按内容比例弹性吸收侧栏剩余高度：行间隙不再随内容量摊大成宽缝，统一收敛到 gap 10px 的精致间隔 */
+        .side-panel > * {
+            flex-grow: 1;
+        }
+        /* 并排行容器：Row1 LIVES+STATS 并排；成员宽度用 grow/fit 修饰类显式指定
+           （grow 弹性占满剩余宽，fit 按内容自适应不参与拉伸） */
+        .options-row {
+            display: flex;
+            gap: 10px;
+        }
+        .options-row .panel-box.grow { flex: 1; min-width: 0; }
+        .options-row .panel-box.fit { flex: 0 0 auto; }
         .panel-box {
             background: rgba(42, 42, 18, 0.85);
-            border: 1px solid rgba(255, 210, 62, 0.3);
-            border-radius: 8px;
-            padding: 12px;
+            border: 1px solid var(--panel-border-c);
+            border-radius: var(--panel-radius);
+            padding: var(--panel-pad);
         }
         .panel-box h3 {
-            margin: 0 0 8px;
+            margin: 0 0 6px;
             font-family: 'Press Start 2P', monospace;
             font-size: 10px;
             color: var(--neon-yellow);
             letter-spacing: 2px;
+        }
+        /* 面板内容区：行面板按内容自然高度排布（不再拉伸摊匀），成员纵排 */
+        .box-fill {
+            display: flex;
+            flex-direction: column;
+        }
+        /* KEYS/SCORE 内容区：本页条目较多，按内容量改单列自然排布（列距 12px 行距 10px），条目单行展示 */
+        .box-fill.keys {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 12px 12px;
+            align-content: start;
         }
         #livesCanvas {
             display: block;
@@ -247,17 +282,19 @@
             justify-content: space-between;
             align-items: center;
             margin: 5px 0;
-            font-size: 12px;
+            font-size: 13px;
         }
         .stat-row .label { color: #8a8ab0; }
         .stat-row .value {
             font-family: 'Press Start 2P', monospace;
             font-size: 11px;
+            min-width: 7ch; /* 预留 7 位数字宽度：分数/最高分增长时值域有冗余，面板不随数值位数变宽抖动 */
+            text-align: right; /* 值右对齐：位数不足时数字仍贴右缘成列，不随位数左飘 */
         }
         #scoreVal { color: var(--neon-yellow); text-shadow: 0 0 8px rgba(255, 210, 62, 0.6); }
         #levelVal { color: var(--neon-pink); text-shadow: 0 0 8px rgba(255, 62, 165, 0.6); }
         #highVal { color: var(--neon-green); text-shadow: 0 0 8px rgba(57, 255, 106, 0.6); }
-        .keys p { margin: 4px 0; font-size: 12px; color: #b8b8d8; }
+        .keys p { margin: 0; font-size: 12px; line-height: 1.4; color: #b8b8d8; }
         .keys b { color: var(--neon-yellow); font-weight: normal; }
         /* ---------- 遮罩层 ---------- */
         #startScreen, #gameOverScreen, #pauseScreen {
@@ -269,8 +306,8 @@
             text-align: center;
             background-color: var(--panel);
             padding: 18px 16px;
-            border-radius: 10px;
-            border: 1px solid rgba(255, 210, 62, 0.4);
+            border-radius: var(--panel-radius);
+            border: 1px solid var(--panel-border-c);
             box-shadow: 0 0 24px rgba(255, 210, 62, 0.25);
             animation: panelIn 0.3s ease-out; /* 面板入场：display 切换时自动重播 */
         }
@@ -356,7 +393,7 @@
             color: #14140a;
             background-color: var(--neon-yellow);
             border: none;
-            border-radius: 5px;
+            border-radius: var(--btn-radius);
             margin-top: 12px;
             letter-spacing: 2px;
             box-shadow: 0 0 12px rgba(255, 210, 62, 0.45);
@@ -449,31 +486,46 @@
                 <button id="againBtn">重新开始</button>
             </div>
         </div>
-        <!-- 侧边信息栏：LIVES 剩余生命（150×36 Canvas）/ STATS 实时统计 / KEYS 键位与得分说明 -->
+        <!-- 侧边信息栏：宽随内容自适应、高与棋盘外框 510 对齐，三行面板顶/底边严格对齐；
+             LIVES 剩余生命（150×36 Canvas）与 STATS 实时统计并排一行，KEYS 键位与 SCORE 得分说明各占一行
+             （pac.js 仅按 id 取 livesCanvas 刷新生命图标，侧栏 DOM 结构可自由包装） -->
         <div class="side-panel">
-            <div class="panel-box">
-                <h3>LIVES</h3>
-                <!-- 剩余生命画布：150×36，由 pac.js 绘制剩余的吃豆人图标 -->
-                <canvas id="livesCanvas" width="150" height="36"></canvas>
+            <div class="options-row">
+                <div class="panel-box fit">
+                    <h3>LIVES</h3>
+                    <!-- 剩余生命画布：150×36，由 pac.js 绘制剩余的吃豆人图标 -->
+                    <div class="box-fill">
+                        <canvas id="livesCanvas" width="150" height="36"></canvas>
+                    </div>
+                </div>
+                <div class="panel-box grow">
+                    <h3>STATS</h3>
+                    <div class="box-fill">
+                        <div class="stat-row"><span class="label">分数</span><span class="value" id="scoreVal">0</span></div>
+                        <div class="stat-row"><span class="label">关卡</span><span class="value" id="levelVal">1</span></div>
+                        <div class="stat-row"><span class="label">最高分</span><span class="value" id="highVal">0</span></div>
+                    </div>
+                </div>
             </div>
             <div class="panel-box">
-                <h3>STATS</h3>
-                <div class="stat-row"><span class="label">分数</span><span class="value" id="scoreVal">0</span></div>
-                <div class="stat-row"><span class="label">关卡</span><span class="value" id="levelVal">1</span></div>
-                <div class="stat-row"><span class="label">最高分</span><span class="value" id="highVal">0</span></div>
-            </div>
-            <div class="panel-box keys">
                 <h3>KEYS</h3>
-                <p><b data-code="ArrowUp">↑</b> / <b data-code="KeyW">W</b> 向上</p>
-                <p><b data-code="ArrowDown">↓</b> / <b data-code="KeyS">S</b> 向下</p>
-                <p><b data-code="ArrowLeft">←</b> / <b data-code="KeyA">A</b> 向左</p>
-                <p><b data-code="ArrowRight">→</b> / <b data-code="KeyD">D</b> 向右</p>
-                <p><b>触屏</b> 画布上滑动转向，可连续滑动</p>
-                <p><b data-code="KeyP">P</b> 暂停</p>
-                <p><b data-code="KeyV">V</b> 成就墙</p>
-                <p><b>·</b> 豆子 10 分 ×倍率</p>
-                <p><b>o</b> 能量豆 50 分 ×倍率</p>
-                <p><b>反杀</b> 200/400/800/1600</p>
+                <div class="keys box-fill">
+                    <p><b data-code="ArrowUp">↑</b> / <b data-code="KeyW">W</b> 向上</p>
+                    <p><b data-code="ArrowDown">↓</b> / <b data-code="KeyS">S</b> 向下</p>
+                    <p><b data-code="ArrowLeft">←</b> / <b data-code="KeyA">A</b> 向左</p>
+                    <p><b data-code="ArrowRight">→</b> / <b data-code="KeyD">D</b> 向右</p>
+                    <p><b>触屏</b> 画布上滑动转向，可连续滑动</p>
+                    <p><b data-code="KeyP">P</b> 暂停</p>
+                    <p><b data-code="KeyV">V</b> 成就墙</p>
+                </div>
+            </div>
+            <div class="panel-box">
+                <h3>SCORE</h3>
+                <div class="keys box-fill">
+                    <p><b>·</b> 豆子 10 分 ×倍率</p>
+                    <p><b>o</b> 能量豆 50 分 ×倍率</p>
+                    <p><b>反杀</b> 200/400/800/1600</p>
+                </div>
             </div>
         </div>
     </div>

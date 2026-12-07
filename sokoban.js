@@ -1,28 +1,43 @@
 /* ======================================================================
  * 推箱子 (SOKOBAN) —— 像素街机厅游戏逻辑
- * 9×11 棋盘区（48px 格）· 24 个内置关卡（开工热身 → 三层货栈，由易到难）
+ * 9×11 棋盘区（48px 格）· 42 个内置关卡（开工热身 → 极地终运，由易到难；
+ *          第 37~42 关为"极寒冰仓"新机制包：'~'冰面=箱子推入后沿原方向滑行，
+ *          '<' '>' '^' 'v'单向地板=须按箭头方向走入、逆行被挡；玩家不受冰面影响）
  * 核心机制：方向键/WASD 控制仓库管理员上下左右移动，走向箱子即把它往前推一格；
  *          箱子只能推不能拉，被推进墙角或两箱相抵即卡死，全部箱子推上目标点
  *          即通关；每次推动计 1 步（空手行走不计步）；撤销栈按"推箱前棋面"
- *          逐步回退；三档难度：新手=无限提示+可撤销 / 进阶=每局 3 次提示 /
- *          大师=禁提示禁撤销
+ *          逐步回退；三档难度随时可切（棋面保留不重开，切档即时生效）：
+ *          新手=无限提示+可撤销 / 进阶=每局 3 次提示 / 大师=禁提示禁撤销
  * 求解架构：推步最优 BFS 求解器运行于 Blob 内联 Web Worker（主线程零阻塞）——
  *          状态 = 箱子位置集合 + 玩家连通域最小格代表（同连通域姿态等价，
- *          剪掉可达姿态爆炸），无冻结剪枝、超 HINT_SEARCH_LIMIT 状态数即放弃；
+ *          剪掉可达姿态爆炸），辅以静态死格剪枝（推入即永不可达目标点的格子
+ *          不入队，只加速不减最优性），超 HINT_SEARCH_LIMIT 状态数即放弃；
  *          开局后台求最优推数作评级基准，H 键提示逐步给出"推哪个箱子往哪个方向"；
  *          请求按 id 路由、局面编码 + 局代次双校验丢弃过期结果，同一初始局面
  *          解缓存复用 + 在途请求合并，Worker 不可用时永久降级为拒绝求解，不卡游戏
+ * 演示回放：侧栏「演示最佳解」按钮随时可用——重开当前关并后台求 BFS 最优解，
+ *          逐推演出全部推步（推箱前先 BFS 寻路走到推箱站位，全部箱子视作障碍），
+ *          复用 tryMove 驱动，动画/音效/粒子全套演出照常；演示通关不落纪录/评级/
+ *          成就/每日成绩，结算面板标注"最佳解复现"；演示中玩家输入被屏蔽，
+ *          换关/重开可随时中断，演示中再点按钮或再按 P 亦可停止；P 键随时开关演示
  * 评级系统：通关按 推数/BFS最优推数 的比率评 S/A/B/C（RANK_TIERS：比率 ≤1.15 得 S、
  *          ≤1.4 得 A、≤1.8 得 B、其余 C），使用 H 提示会封顶等级
  *          （RANK_HINT_CAPS：1~2 次最高 A、3 次及以上最高 B）；最少推数与最佳评级
  *          按 难度+关卡序号 分键持久化，各难度纪录互不掺水
  * 每日一题：本地日期经 FNV-1a 哈希对关卡池取模，确定性选出当日关卡（同一天必同一题、
  *          跨日自动换题）；侧栏按钮「今」角标提示，今日未完成时进页自动选中当日关卡，
- *          当日通关即记入当日成绩（重复通关取更优推数）
- * 操作方式：方向键 / WASD 移动（支持按住连发）· U 撤销 · R 重开 · H 提示 · P/空格暂停
+ *          当日通关即记入当日成绩（重复通关取更优推数），推数 ≤ 该关最优+2 额外点亮
+ *          当日「完美线」✦ 标记（结算面板/开始遮罩/侧栏角标三处展示，只亮不灭）
+ * 操作方式：方向键 / WASD 移动（支持按住连发）· 鼠标点击玩家相邻格 / 触屏滑动 ≥24px 单步移动 ·
+ *          U 撤销 · Shift+U 重做 · [ ] 上一关/下一关 · R 重开 · H 提示 · P 演示最佳解 · 空格暂停
  * 进度镜像：收到 arcade:save 消息（父页返回游戏厅前下发）/ 页面卸载时保存本局快照
  *          （arcade_save_sokoban），刷新或关闭页面后自动校验并摆好局面续玩，
  *          通关 / 重开 / 换关清除快照
+ * 死格预警：箱子被推入静态死格（开局按「反向拉箱 BFS」标记的永无法归位的格子）
+ *          即箱体红光警示 + 飘字提醒，只提示失误不阻断操作，三档难度统一生效
+ * 箱子皮肤：木箱 / 冰块 / 西瓜三套纯外观皮肤，侧栏切换并持久化，不影响任何判定
+ * 全 S 挑战：侧栏实时统计当前难度全部关卡的 S 级收集进度，集齐全部 S 触发专属
+ *          成就与金光演出，激励三档难度的完美主义玩法
  * 视觉特效：棋盘入场错峰浮现 / 推动·行走补间 + 箱子挤压回弹 / 推箱扬起尘土粒子 /
  *          目标点呼吸微光 / 箱子入点金色迸发 / 连推里程碑飘字 / 开局"开工"金字 /
  *          舞台浮尘粒子 / 撞墙画面轻震 / 步数数字跳动反馈 / 通关金纸屑 + FX 烟花 /
@@ -70,8 +85,9 @@ const KEYS = {
     daily: 'sokobanDaily', // 每日一题前缀：完整键 = daily + '_' + 当日日期，存当日完成推数
     save: 'arcade_save_sokoban', // 进度快照（与其它街机游戏同一契约）：保存关卡/难度/箱子与人的位置/推数/已用时
     difficulty: 'sokobanDifficulty', // 难度选择，页面加载时恢复上一次选择
-    bestPrefix: 'sokobanBest_', // 最少推数纪录前缀：完整键 = bestPrefix + 难度id + '_' + 关卡序号(1~24)
-    rankPrefix: 'sokobanRank_', // 最佳评级前缀：完整键 = rankPrefix + 难度id + '_' + 关卡序号(1~24)
+    bestPrefix: 'sokobanBest_', // 最少推数纪录前缀：完整键 = bestPrefix + 难度id + '_' + 关卡序号(1~42)
+    rankPrefix: 'sokobanRank_', // 最佳评级前缀：完整键 = rankPrefix + 难度id + '_' + 关卡序号(1~42)
+    skin: 'sokobanSkin', // 箱子皮肤选择（wood 木箱 / ice 冰块 / melon 西瓜），纯外观不影响判定
     ach: 'arcade_ach_sokoban' // 成就存档键（跨局累计），与其它游戏的成就互不干扰
 };
 /** 关卡选择存档键（字面量统一收口于上方 KEYS） */
@@ -85,6 +101,31 @@ const DIFF_KEY = KEYS.difficulty;
 /** 撤销栈长度上限：超限从队头丢弃最旧记录。推箱子撤销按"推箱前棋面"记一步，
  *  长局推数可达数百；单条记录极小，256 条已远超正常解题长度的有效回退需求，仅杜绝无界增长 */
 const UNDO_STACK_MAX = 256;
+/** 重做栈长度上限：与撤销栈共用同一封顶策略（超限从队头丢弃最旧记录） */
+const REDO_STACK_MAX = UNDO_STACK_MAX;
+/** 死格预警红光展示时长（秒）：推入死格后箱体红光渐灭的持续时间 */
+const DEAD_GLOW_DUR = 3;
+/** 死格预警飘字文案（单点定义，触发与测试共用） */
+const DEAD_CELL_TEXT = '此箱已无法归位';
+/** 僵局（无解）预警飘字文案（单点定义，触发与测试共用） */
+const STUCK_TEXT = '已无解，按 R 重开';
+/**
+ * 箱子皮肤表：id 与存档值对应，name 用于侧栏按钮文案；外观差异只改绘制，
+ * 不触碰任何判定逻辑（推箱/入点/评级与皮肤无关）
+ */
+const SKIN_DEFS = [
+    { id: 'wood', name: '木箱' },
+    { id: 'ice', name: '冰块' },
+    { id: 'melon', name: '西瓜' }
+];
+/** 三套皮肤的箱体渐变与描边配色（drawBox 按当前皮肤取色） */
+const SKIN_STYLES = {
+    wood: { top: '#c99a58', bottom: '#8a5e30', edge: '#5c3d1c' },
+    ice: { top: '#d8f3ff', bottom: '#7ec3ea', edge: '#3d7fa6' },
+    melon: { top: '#9ade62', bottom: '#48963a', edge: '#2c6b22' }
+};
+/** 入点镀金态配色：三套皮肤统一镀金，保持「箱子就位」的视觉语义一致 */
+const GOAL_STYLE = { top: '#eec36a', bottom: '#a8781f', edge: '#8a5f16' };
 
 /**
  * 难度 id 列表（下标即难度序号，不设"无敌"档）：
@@ -103,6 +144,8 @@ const HINT_DUR = 2.6;
 const HINT_SEARCH_LIMIT = 500000;
 /** 求解缓存容量上限：同一初始局面的最优解缓存条数（超出不再新增，防内存无界增长） */
 const SOLVE_CACHE_LIMIT = 64;
+/** 每日完美线判定容差：当日通关推数 ≤ 该关 BFS 最优推数 + 此值 即点亮当日「完美线」标记 */
+const DAILY_PERFECT_MARGIN = 2;
 
 /** 通关评级阈值表：推数 / BFS 最优推数的比率逐档判定（先命中先得） */
 const RANK_TIERS = [
@@ -124,6 +167,8 @@ const RANK_ORDER = ['S', 'A', 'B', 'C'];
 const COMBO_WINDOW = 2.5;
 /** 连推里程碑档位：连续推箱数恰好命中这些值时触发飘字与音效 */
 const COMBO_STEPS = [3, 6, 9];
+/** 演示回放的单步节拍（秒）：每拍执行一次走位或推箱，两步共用同一节奏 */
+const DEMO_STEP_INTERVAL = 0.14;
 
 /**
  * 内置关卡定义：rows 为文本地图行（'#'墙 / ' '地板 / '.'目标点 / '$'箱子 /
@@ -437,6 +482,247 @@ const LAYOUTS = [
             '#   @   #',
             '#########'
         ]
+    },
+    /* —— 深夜加班关卡包（第 25~36 关）：夜色仓储主题，最优推数 12~27 递增，
+     *    全部经 BFS 求解器验证可解且 optimal 与求解结果一致 —— */
+    {
+        id: 'nightin', name: '夜班打卡', desc: '夜班首单', optimal: 12,
+        rows: [
+            '#########',
+            '# .   . #',
+            '#  ###  #',
+            '#   $   #',
+            '# $ # $ #',
+            '#   $   #',
+            '# .   . #',
+            '#   @   #',
+            '#########'
+        ]
+    },
+    {
+        id: 'lasttruck', name: '末班装车', desc: '夹层回运', optimal: 13,
+        rows: [
+            '#########',
+            '# . . . #',
+            '#  $$$  #',
+            '###   ###',
+            '#  $ $  #',
+            '#  . .  #',
+            '#   @   #',
+            '#########'
+        ]
+    },
+    {
+        id: 'stocktake', name: '深夜盘点', desc: '边角入账', optimal: 14,
+        rows: [
+            '#########',
+            '#.     .#',
+            '#   .   #',
+            '#  $$$  #',
+            '#   @   #',
+            '#  $    #',
+            '#      .#',
+            '#########'
+        ]
+    },
+    {
+        id: 'lightsout', name: '熄灯点货', desc: '中柱隔挡', optimal: 15,
+        rows: [
+            '#########',
+            '#.    . #',
+            '#   #   #',
+            '#  $$$  #',
+            '#   @   #',
+            '#  $    #',
+            '#.    . #',
+            '#########'
+        ]
+    },
+    {
+        id: 'nightpatrol', name: '夜巡调度', desc: '五箱长横', optimal: 17,
+        rows: [
+            '#########',
+            '# . .   #',
+            '#   #   #',
+            '# $$$$$ #',
+            '#   #   #',
+            '#       #',
+            '# . . . #',
+            '#   @   #',
+            '#########'
+        ]
+    },
+    {
+        id: 'moonload', name: '月光装卸', desc: '环廊对运', optimal: 18,
+        rows: [
+            '#########',
+            '#.     .#',
+            '#  ###  #',
+            '#   $   #',
+            '# $ # $ #',
+            '#   $   #',
+            '#  ###  #',
+            '#. @   .#',
+            '#########'
+        ]
+    },
+    {
+        id: 'napwake', name: '打盹醒神', desc: '下舱分拣', optimal: 20,
+        rows: [
+            '#########',
+            '# . .   #',
+            '#  $$   #',
+            '###   ###',
+            '#  $$$  #',
+            '#   #   #',
+            '#.  . . #',
+            '#   @   #',
+            '#########'
+        ]
+    },
+    {
+        id: 'strongtea', name: '浓茶续命', desc: '下舱三连', optimal: 21,
+        rows: [
+            '#########',
+            '# . .   #',
+            '#  $$   #',
+            '###   ###',
+            '#  $$$  #',
+            '#   #   #',
+            '# . . . #',
+            '#   @   #',
+            '#########'
+        ]
+    },
+    {
+        id: 'quietdock', name: '静默码头', desc: '宽舱六箱', optimal: 22,
+        rows: [
+            '#########',
+            '# . . . #',
+            '#  $$$  #',
+            '###   ###',
+            '#  $$$  #',
+            '#.  .  .#',
+            '#   @   #',
+            '#########'
+        ]
+    },
+    {
+        id: 'dawnclear', name: '破晓清仓', desc: '错位六箱', optimal: 24,
+        rows: [
+            '#########',
+            '# . . . #',
+            '#  $$$  #',
+            '###   ###',
+            '# $ $$  #',
+            '#   #   #',
+            '# . . . #',
+            '#   @   #',
+            '#########'
+        ]
+    },
+    {
+        id: 'nightaudit', name: '夜账核对', desc: '窄口对送', optimal: 26,
+        rows: [
+            '#########',
+            '# . . . #',
+            '#  $$$  #',
+            '###   ###',
+            '#  $$$  #',
+            '#   #   #',
+            '# . ..  #',
+            '#   @   #',
+            '#########'
+        ]
+    },
+    {
+        id: 'overnight', name: '通宵压轴', desc: '夜航终站', optimal: 27,
+        rows: [
+            '#########',
+            '# . . . #',
+            '#  $$$  #',
+            '###   ###',
+            '#  $$$  #',
+            '#   #   #',
+            '# .  . .#',
+            '#   @   #',
+            '#########'
+        ]
+    },
+    /* ---- 第 37~42 关 · 极寒冰仓包：新机制关卡（'~' 冰面=箱子推入后沿原方向滑行，
+     *      撞墙/撞箱/出冰面/被单向地板拦下即停；'<' '>' '^' 'v'=单向地板，
+     *      玩家与箱子须按箭头方向走入、逆行被挡；玩家行走不受冰面影响；
+     *      含新机制的关卡跳过静态死格预警与求解剪枝，求解器按同规则建模） ---- */
+    {
+        id: 'frostlane', name: '冰道初送', desc: '冰面滑行', optimal: 3,
+        rows: [
+            '########',
+            '#      #',
+            '# @ $~~#',
+            '#      #',
+            '#     .#',
+            '########'
+        ]
+    },
+    {
+        id: 'gategate', name: '单向门禁', desc: '顺箭而行', optimal: 2,
+        rows: [
+            '#########',
+            '#       #',
+            '# @$>>  #',
+            '#   .   #',
+            '#       #',
+            '#########'
+        ]
+    },
+    {
+        id: 'coldchute', name: '寒槽落货', desc: '顺槽下行', optimal: 8,
+        rows: [
+            '#########',
+            '#       #',
+            '# $ $ $ #',
+            '#  vvv  #',
+            '#  ...  #',
+            '#   @   #',
+            '#########'
+        ]
+    },
+    {
+        id: 'glacialhaul', name: '冰川转运', desc: '冰道接力', optimal: 6,
+        rows: [
+            '#########',
+            '#       #',
+            '# @$~~> #',
+            '#      .#',
+            '# $ >.  #',
+            '#       #',
+            '#########'
+        ]
+    },
+    {
+        id: 'iciclepass', name: '冰棱走廊', desc: '箭向分流', optimal: 8,
+        rows: [
+            '#########',
+            '#       #',
+            '# $ $ $ #',
+            '#  >v<  #',
+            '#  ...  #',
+            '#   @   #',
+            '#########'
+        ]
+    },
+    {
+        id: 'polarfinal', name: '极地终运', desc: '寒窖总决战', optimal: 9,
+        rows: [
+            '#########',
+            '#  ...  #',
+            '#  v^v  #',
+            '# $ ~ $ #',
+            '#       #',
+            '#   $   #',
+            '#   @   #',
+            '#########'
+        ]
     }
 ];
 
@@ -460,6 +746,10 @@ let levelOffsetX = 0;
 let levelOffsetY = 0;
 /** 墙体格集合（键为 'x,y'，已含居中偏移的棋盘区坐标）：越界外圈一律视作墙 */
 let wallSet = new Set();
+/** 冰面格集合（键为 'x,y'，已含居中偏移）：箱子被推入后沿原方向继续滑行，玩家行走不受影响 */
+let tileIce = new Set();
+/** 单向地板表（键为 'x,y' → 允许的移动方向 [dx, dy]，已含居中偏移）：玩家/箱子须按箭头方向才能走入 */
+let tileArrow = new Map();
 /** 目标点数组 [{ x, y }, ...]：全部箱子入点即通关 */
 let goals = [];
 /** 箱子数组（含运行时字段 anim / squash / enter），推进目标点时触发入点演出 */
@@ -502,6 +792,12 @@ let state = 'ready';
 let isPaused = false;
 /** 撤销栈：每次实际推箱前压入 { boxes, player } 棋面快照（pop 即回退一次推箱并扣减推数） */
 const undoStack = [];
+/** 重做栈：撤销时压入撤销前棋面快照（Shift+U 逐条恢复），任何新的推箱/走步/换局即清空 */
+const redoStack = [];
+/** 当前关卡静态死格集合（键 'x,y' 棋盘区坐标）：箱子推入即永无法到达任何目标点 */
+let deadCellSet = new Set();
+/** 当前箱子皮肤 id（wood/ice/melon）：侧栏切换并持久化，纯外观不影响判定 */
+let skinId = SKIN_DEFS[0].id;
 /** 当前难度+关卡的最少推数纪录（0 表示尚无纪录，显示为 —） */
 let bestPushes = 0;
 /** 本局是否刷新了最少推数纪录（结算面板据此显示"新纪录"提示） */
@@ -560,6 +856,14 @@ const ambientDust = [];
 let ambientDustReady = false;
 /** 逼近纪录紧张音触发标志：每区间只响一次，回退到安全推数后重置 */
 let tenseFired = false;
+/** 演示回放进行中标志：true 时玩家输入被屏蔽、通关不落任何成绩 */
+let demoActive = false;
+/** 演示回放待执行步队列：tryMove 方向数组 [{ dx, dy }...]（推箱前已展开全部走位步），null 表示求解中 */
+let demoQueue = null;
+/** 演示回放倒计时（秒）：归零执行下一步并重置为 DEMO_STEP_INTERVAL */
+let demoTimer = 0;
+/** 本次通关是否为演示复现：结算面板按此标注"最佳解复现"且不落任何成绩 */
+let demoWin = false;
 /* ===================== DOM 引用 ===================== */
 
 /** 游戏画布 */
@@ -609,6 +913,7 @@ const pauseScreenElement = document.getElementById('pauseScreen');
 const finalMovesElement = document.getElementById('finalMoves');
 /** 结算面板用时元素 */
 const finalTimeElement = document.getElementById('finalTime');
+const winWasteElement = document.getElementById('winWaste'); // 结算面板"浪费推数"行（推数−BFS最优的差值，求解降级时隐藏）
 /** "新纪录"提示元素 */
 const newRecordElement = document.getElementById('newRecord');
 /** 开始遮罩每日一题信息行元素（今日题目名 + 完成状态） */
@@ -617,7 +922,7 @@ const dailyLineElement = document.getElementById('dailyLine');
 const dailyDoneElement = document.getElementById('dailyDone');
 /** 结算面板"成就解锁"提示行元素（本次通关有新成就时绿色展示成就名） */
 const achUnlockedElement = document.getElementById('achUnlocked');
-/** 侧栏关卡选择容器（12 枚关卡按钮共用一个处理函数，事件委托到容器统一分发） */
+/** 侧栏关卡选择容器（42 枚关卡按钮共用一个处理函数，事件委托到容器统一分发） */
 const layoutSelectElement = document.getElementById('layoutSelect');
 /** 开始遮罩"开始游戏"按钮 */
 const startBtnElement = document.getElementById('startBtn');
@@ -626,14 +931,20 @@ const againBtnElement = document.getElementById('againBtn');
 const nextBtnElement = document.getElementById('nextBtn'); // 结算面板"下一关"按钮（末关通关后禁用）
 /** 侧栏"重开"按钮 */
 const restartBtnElement = document.getElementById('restartBtn');
+/** 侧栏"演示最佳解"按钮：随时可点，演示中再点即中断 */
+const demoBtnElement = document.getElementById('demoBtn');
+const skinSelectElement = document.getElementById('skinSelect'); // 箱子皮肤按钮容器（wood/ice/melon 三枚）
+const allSLineElement = document.getElementById('allSLine'); // 全 S 挑战进度行（当前难度 S 级收集进度）
 /* ===================== 核心逻辑 ===================== */
 
 /**
- * 解析文本地图为网格数据：'#'墙 / ' '地板 / '.'目标 / '$'箱 / '*'箱在目标 / '@'人 / '+'人在目标。
+ * 解析文本地图为网格数据：'#'墙 / ' '地板 / '.'目标 / '$'箱 / '*'箱在目标 / '@'人 / '+'人在目标，
+ * 另支持特殊地板：'~'冰面（箱子推入后沿原方向滑行，玩家行走不受影响）/
+ * '<' '>' '^' 'v'单向地板（玩家与箱子须按箭头方向走入，逆行被挡；特殊地板与目标点互斥）。
  * 行宽不齐时短行右侧按空地补齐；返回的坐标均为关卡自身坐标系（装载时再统一加居中偏移）
  * @param {string[]} rows 文本地图行数组
- * @returns {{w: number, h: number, walls: Set<string>, goals: object[], boxes: object[], player: object}}
- *          宽高 / 墙体键集（'x,y'）/ 目标点 / 箱子 / 管理员初始格
+ * @returns {{w: number, h: number, walls: Set<string>, goals: object[], boxes: object[], player: object, ice: object[], arrows: object[]}}
+ *          宽高 / 墙体键集（'x,y'）/ 目标点 / 箱子 / 管理员初始格 / 冰面格 / 单向地板格（含方向向量）
  */
 function buildGrid(rows) {
     let w = 0;
@@ -642,6 +953,8 @@ function buildGrid(rows) {
     const walls = new Set();
     const goalList = [];
     const boxList = [];
+    const iceList = []; // 冰面格：箱子推入后沿原方向滑行（'~'）
+    const arrowList = []; // 单向地板格：仅箭头方向可走入（'<>' '^' 'v'）
     let pl = null;
     for (let y = 0; y < h; y++) {
         const line = rows[y];
@@ -651,10 +964,16 @@ function buildGrid(rows) {
             else if (c === '.' || c === '*' || c === '+') goalList.push({ x, y }); // 三种字符都含目标点
             if (c === '$' || c === '*') boxList.push({ x, y }); // 两种字符都含箱子
             if (c === '@' || c === '+') pl = { x, y }; // 两种字符都含管理员
+            // 特殊地板（非复合字符，与目标点互斥——带新机制的关卡不叠加 '.'）：
+            if (c === '~') iceList.push({ x, y }); // 冰面
+            else if (c === '<') arrowList.push({ x, y, dx: -1, dy: 0 }); // 仅可向左走入
+            else if (c === '>') arrowList.push({ x, y, dx: 1, dy: 0 }); // 仅可向右走入
+            else if (c === '^') arrowList.push({ x, y, dx: 0, dy: -1 }); // 仅可向上走入
+            else if (c === 'v') arrowList.push({ x, y, dx: 0, dy: 1 }); // 仅可向下走入
         }
     }
     if (!pl) pl = { x: 0, y: 0 }; // 地图缺管理员时兜底左上角（内置关卡不会发生）
-    return { w, h, walls, goals: goalList, boxes: boxList, player: pl };
+    return { w, h, walls, goals: goalList, boxes: boxList, player: pl, ice: iceList, arrows: arrowList };
 }
 
 /**
@@ -672,6 +991,12 @@ function canPush(box, dx, dy, grid) {
     const boxList = grid ? grid.boxes : boxes;
     const tx = box.x + dx, ty = box.y + dy; // 箱子去向格
     if (walls.has(tx + ',' + ty)) return false;
+    // 去向格是单向地板时箱子同样须按箭头方向被推入（与走入同规则）
+    if (grid) {
+        if (!gridEnterOk(grid, tx, ty, dx, dy)) return false;
+    } else if (!enterAllowed(tx, ty, dx, dy)) {
+        return false;
+    }
     for (const b of boxList) {
         if (b !== box && b.x === tx && b.y === ty) return false;
     }
@@ -681,6 +1006,73 @@ function canPush(box, dx, dy, grid) {
         if (b !== box && b.x === px && b.y === py) return false;
     }
     return true;
+}
+
+/**
+ * 判定走入指定格是否合法（单向地板约束）：普通地板/目标点/冰面恒可入，
+ * 单向地板格仅当移动方向与箭头方向一致才可入（玩家走入与箱子被推入同规则）
+ * @param {number} x 格坐标 x
+ * @param {number} y 格坐标 y
+ * @param {number} dx 移动方向 x 分量（-1/0/1）
+ * @param {number} dy 移动方向 y 分量（-1/0/1）
+ * @returns {boolean} 是否允许以该方向走入该格
+ */
+function enterAllowed(x, y, dx, dy) {
+    const arr = tileArrow.get(x + ',' + y);
+    if (!arr) return true; // 非单向地板：恒可入
+    return arr[0] === dx && arr[1] === dy;
+}
+
+/**
+ * enterAllowed 的 grid 形态（求解编码与关卡校验路径用）：在离线 grid 数据上做同一判定
+ * @param {object} grid buildGrid 返回的关卡数据
+ * @param {number} x 格坐标 x
+ * @param {number} y 格坐标 y
+ * @param {number} dx 移动方向 x 分量
+ * @param {number} dy 移动方向 y 分量
+ * @returns {boolean} 是否允许以该方向走入该格
+ */
+function gridEnterOk(grid, x, y, dx, dy) {
+    for (const a of grid.arrows || []) { // 自造网格（求解器/测试）可缺 arrows 字段，视作无单向地板
+        if (a.x === x && a.y === y) return a.dx === dx && a.dy === dy;
+    }
+    return true;
+}
+
+/**
+ * 本关是否含新机制格（冰面/单向地板）：真时跳过静态死格剪枝——
+ * 箱子落冰面会继续滑行、单向地板反向拉箱不成立，经典"反推可达"剪枝模型失真，
+ * 直接放行全部地板格（剪枝只加速不减最优性，跳过即安全）
+ * @returns {boolean} 当前关卡是否含冰面或单向地板
+ */
+function hasSpecialTiles() {
+    return tileIce.size > 0 || tileArrow.size > 0;
+}
+
+/**
+ * 箱子落冰面后的滑行模拟：从落格起沿推动方向逐格前进——
+ * 下一格是墙/箱 → 停在当前格；下一格是冰面 → 继续滑；
+ * 下一格是单向地板 → 箭头匹配才进入并停（不匹配停在当前冰格）；
+ * 下一格是普通地板/目标点 → 进入并停。玩家行走不受冰面影响。
+ * @param {number} sx 落格 x（首块冰面格）
+ * @param {number} sy 落格 y
+ * @param {number} dx 滑行方向 x 分量
+ * @param {number} dy 滑行方向 y 分量
+ * @returns {{x: number, y: number}} 最终停驻格
+ */
+function simulateSlide(sx, sy, dx, dy) {
+    let cx = sx;
+    let cy = sy;
+    while (tileIce.has(cx + ',' + cy)) {
+        const nx = cx + dx;
+        const ny = cy + dy;
+        if (wallSet.has(nx + ',' + ny) || boxAt(nx, ny)) break; // 前方墙/箱：停在当前冰格
+        if (!enterAllowed(nx, ny, dx, dy)) break; // 前方单向地板方向不匹配：停在当前冰格
+        cx = nx;
+        cy = ny;
+        if (!tileIce.has(cx + ',' + cy)) break; // 滑入非冰地板/目标/单向格：进入并停
+    }
+    return { x: cx, y: cy };
 }
 
 /**
@@ -736,6 +1128,11 @@ function tryMove(dx, dy) {
         shake = SHAKE_TIME;
         return false;
     }
+    if (!enterAllowed(nx, ny, dx, dy)) {
+        SFX.sbBlock(); // 单向地板方向不匹配：视作阻挡（闷响 + 轻震）
+        shake = SHAKE_TIME;
+        return false;
+    }
     const box = boxAt(nx, ny);
     if (box) {
         if (!canPush(box, dx, dy)) {
@@ -744,14 +1141,22 @@ function tryMove(dx, dy) {
             return false;
         }
         pushUndo(); // 推箱前棋面入撤销栈
+        redoStack.length = 0; // 新推箱使重做分支失效：清空重做栈
         startAnim(player);
         startAnim(box);
         box.squash = 1; // 入点挤压回弹动画启动
-        box.x += dx;
-        box.y += dy;
+        const wasDead = box.deadGlow > 0; // 推前是否已陷死格（已在死格内滑动不重复飘字）
         player.x = nx;
         player.y = ny;
+        // 箱子推入冰面则沿原方向继续滑行至最终停驻格（普通地板/单向格直接入格停驻）；
+        // 补间动画按起点→终格线性插值，多格滑行与单格推动共用同一节奏。
+        // 注意从推入的新格 (nx+dx, ny+dy) 起滑——nx/ny 是箱子原位（非冰面时直接停原格）
+        const landing = simulateSlide(nx + dx, ny + dy, dx, dy);
+        box.x = landing.x;
+        box.y = landing.y;
         pushes++; // 计步口径：只有推动箱子才计 1 步，空手行走不计
+        checkDeadCell(box, wasDead); // 死格预警：推入静态死格即红光 + 飘字（目标点不算）
+        checkStuck(); // 僵局预警：全部箱子均无合法推法且未全入位即飘字提示重开
         invalidateHint(); // 棋面已变：提示展示与解路径缓存作废
         spawnDust(box.x, box.y); // 推箱扬起尘土粒子
         if (isGoal(box.x, box.y)) SFX.sbSnap(); // 箱子入点位：吸附咔哒
@@ -765,6 +1170,7 @@ function tryMove(dx, dy) {
     startAnim(player);
     player.x = nx;
     player.y = ny;
+    redoStack.length = 0; // 空手走步同样使重做分支失效：清空重做栈
     SFX.sbWalk(); // 空地行走：轻巧脚步声（不计步）
     return true;
 }
@@ -784,10 +1190,11 @@ function pushUndo() {
 
 /**
  * 撤销上一次推箱（仅进行中可用；大师难度禁用）：弹出撤销栈按快照重建棋面，
- * 推数 -1 并打断连击
+ * 推数 -1 并打断连击；撤销前棋面压入重做栈（Shift+U 可重做恢复）
  */
 function undoMove() {
     if (state !== 'playing' || isPaused) return; // 非对局/暂停中：静默忽略（与走子/提示同一准入口径）
+    if (demoActive) return; // 演示回放中：撤销会打乱已展开的演示队列，静默忽略（键盘 U 已同步屏蔽）
     if (undoStack.length === 0) {
         SFX.sbBlock(); // 对局中无可撤销：钝响反馈
         return;
@@ -798,6 +1205,12 @@ function undoMove() {
         return;
     }
     const u = undoStack.pop();
+    // 撤销前棋面入重做栈（Shift+U 可逐条恢复；连续撤销累积的重做链按后进先出回放）
+    redoStack.push({
+        boxes: boxes.map(b => ({ x: b.x, y: b.y })),
+        player: { x: player.x, y: player.y }
+    });
+    if (redoStack.length > REDO_STACK_MAX) redoStack.shift();
     boxes = u.boxes.map(b => ({ x: b.x, y: b.y, anim: null, squash: 0, enter: 0 }));
     // 管理员按快照重建（保留当前朝向，视觉上不突变）
     player = { x: u.player.x, y: u.player.y, faceX: player.faceX, faceY: player.faceY, anim: null, squash: 0, enter: 0 };
@@ -812,10 +1225,121 @@ function undoMove() {
 }
 
 /**
+ * 重做上一次被撤销的推箱（仅进行中可用；大师难度禁用，与撤销同一准入口径）：
+ * 弹出重做栈按快照重建棋面并把当前棋面压回撤销栈（重做后仍可撤销回退），
+ * 推数 +1 并打断连击；任何新的推箱/走步（tryMove）会清空重做栈
+ */
+function redoMove() {
+    if (state !== 'playing' || isPaused) return; // 非对局/暂停中：静默忽略
+    if (demoActive) return; // 演示回放中：静默忽略（与撤销同一屏蔽口径）
+    if (currentDiffId() === 'hard') {
+        SFX.sbBlock(); // 大师难度禁用重做：钝响 + 轻震反馈
+        shake = SHAKE_TIME;
+        return;
+    }
+    if (redoStack.length === 0) {
+        SFX.sbBlock(); // 无可重做：钝响反馈
+        return;
+    }
+    const r = redoStack.pop();
+    // 当前棋面回退入撤销栈：重做后再按 U 仍可撤销回重做前棋面
+    undoStack.push({
+        boxes: boxes.map(b => ({ x: b.x, y: b.y })),
+        player: { x: player.x, y: player.y }
+    });
+    if (undoStack.length > UNDO_STACK_MAX) undoStack.shift();
+    boxes = r.boxes.map(b => ({ x: b.x, y: b.y, anim: null, squash: 0, enter: 0 }));
+    // 管理员按快照重建（保留当前朝向，视觉上不突变）
+    player = { x: r.player.x, y: r.player.y, faceX: player.faceX, faceY: player.faceY, anim: null, squash: 0, enter: 0 };
+    pushes += 1; // 重做恢复一次推箱：推数同步 +1
+    undoUsed = true; // 撤销过即视为用过撤销：sb_no_undo 不因重做回满而复得
+    comboCount = 0; // 重做与撤销同口径打断连击
+    comboTimer = 0;
+    SFX.sbUndo(); // 复用撤销回溯音（时间轴回放的同款提示音）
+    invalidateHint(); // 棋面已变：提示展示与解路径缓存作废
+    checkTense(); // 推数已变：同步紧张音状态
+    updateHud();
+}
+
+/**
+ * 检查当前关卡的静态死格集合（loadLayout 装载后调用一次）：
+ * 从每个目标点反向「拉箱」BFS——箱子在 c 可被反向拉到 n=c-d 的条件是
+ * n 与 n-d（拉箱人站位）均非墙；从全部目标点可达的格子即「活格」，
+ * 其余地板格均为死格（推入后永无法再到达任何目标点）。
+ * 与 Worker 求解器内嵌的死格剪枝同一算法，独立实现于主线程供预警使用；
+ * 含冰面/单向地板的关卡直接返回空集——滑行与方向约束使"反推可达"模型失真，
+ * 错误剪枝会把可归位格误标死格（预警误报），宁可不预警也不误导
+ * @returns {Set<string>} 死格键集合（'x,y' 棋盘区坐标）
+ */
+function computeDeadCells() {
+    if (hasSpecialTiles()) return new Set(); // 新机制关卡：跳过死格预警（Worker 侧同步跳过剪枝）
+    const alive = new Set();
+    let frontier = [];
+    for (const g of goals) {
+        const k = g.x + ',' + g.y;
+        alive.add(k);
+        frontier.push(k);
+    }
+    const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+    while (frontier.length) {
+        const next = [];
+        for (const k of frontier) {
+            const parts = k.split(',');
+            const x = parseInt(parts[0], 10);
+            const y = parseInt(parts[1], 10);
+            for (const d of DIRS) {
+                const bx = x - d[0], by = y - d[1]; // 箱子被拉回的格子
+                const px = bx - d[0], py = by - d[1]; // 拉箱人站位格
+                if (wallSet.has(bx + ',' + by) || wallSet.has(px + ',' + py)) continue;
+                const bk = bx + ',' + by;
+                if (!alive.has(bk)) {
+                    alive.add(bk);
+                    next.push(bk);
+                }
+            }
+        }
+        frontier = next;
+    }
+    const dead = new Set();
+    // 遍历关卡包围盒内全部非墙格子：不在活格集合即死格
+    for (let y = levelOffsetY; y < levelOffsetY + levelH; y++) {
+        for (let x = levelOffsetX; x < levelOffsetX + levelW; x++) {
+            if (wallSet.has(x + ',' + y)) continue;
+            if (!alive.has(x + ',' + y)) dead.add(x + ',' + y);
+        }
+    }
+    return dead;
+}
+
+/**
+ * 死格预警检查（每次推箱位移后调用）：箱子被推入静态死格（computeDeadCells
+ * 标记的永无法归位的格子，目标点不算）时箱体挂红色警示光并弹飘字提醒；
+ * 推离死格红光自动熄灭。只提示失误不阻断操作，三档难度统一生效；
+ * 演示回放中不弹飘字不打扰观演（红光标记照常，最佳解不会推入死格）
+ * @param {object} box 刚完成位移的箱子
+ * @param {boolean} wasDead 位移前箱子是否已陷死格（死格内继续滑动不重复提醒）
+ */
+function checkDeadCell(box, wasDead) {
+    const inDead = !isGoal(box.x, box.y) && deadCellSet.has(box.x + ',' + box.y);
+    box.deadGlow = inDead ? DEAD_GLOW_DUR : 0;
+    if (inDead && !wasDead && !demoActive) {
+        floaters.push({
+            text: DEAD_CELL_TEXT,
+            x: PAD + (box.x + 0.5) * CELL,
+            y: PAD + box.y * CELL - 6,
+            t: 0,
+            dur: 1.3,
+            color: '#ff5540'
+        });
+    }
+}
+
+/**
  * 登记一次有效推箱并推进连推：窗口内连续推箱累计计数，
  * 命中里程碑（3/6/9）时在棋盘上方弹出连推飘字并播放递升音效
  */
 function registerCombo() {
+    if (demoActive) return; // 演示回放中：连推里程碑飘字/音效不干扰观演（推箱基础音效不受影响）
     comboCount++;
     comboTimer = COMBO_WINDOW; // 刷新连击窗口
     const idx = COMBO_STEPS.indexOf(comboCount);
@@ -830,6 +1354,7 @@ function registerCombo() {
             color: ['#7dff8a', '#ffd23e', '#ff8866'][Math.min(idx, 2)]
         });
         SFX.sbCombo(idx);
+        if (comboCount === 9) Ach.unlock('sb_combo_9'); // 风驰电掣：连推里程碑满档即解锁
     }
 }
 
@@ -838,6 +1363,7 @@ function registerCombo() {
  * 播放一次心跳紧张音（每区间只触发一次）；退回安全推数后重置允许再次触发
  */
 function checkTense() {
+    if (demoActive) return; // 演示回放中：紧张音不干扰观演，tenseFired 保持复位供真人局使用
     if (bestPushes > 0 && pushes >= bestPushes - 2 && pushes < bestPushes) {
         if (!tenseFired) {
             tenseFired = true;
@@ -846,6 +1372,66 @@ function checkTense() {
     } else if (pushes < bestPushes - 2) {
         tenseFired = false; // 退回安全区：允许下次逼近再触发
     }
+}
+
+/**
+ * 僵局（无解）检测：存在合法推法的定义 = 该箱子沿某方向 canPush（去向格/推站位
+ * 非墙非箱）且推站位格在玩家可达集合内；全部箱子均无合法推法且尚未全部入位，
+ * 即局面再无推进可能 → 飘字提示按 R 重开（只提示不阻断，撤销仍可回退）。
+ * 每次推箱位移后调用；玩家可达集合一次 BFS 算完再逐箱逐向查表，81 格开销可忽略；
+ * 演示回放中不飘字（最佳解必含合法推法，本检测在演示中恒不触发，仍作防御短路）
+ */
+function checkStuck() {
+    if (state !== 'playing' || demoActive) return; // 非对局/演示观演不提示
+    let allOnGoal = true;
+    for (const b of boxes) {
+        if (!isGoal(b.x, b.y)) { allOnGoal = false; break; }
+    }
+    if (allOnGoal) return; // 全部入位即通关（checkWin 紧随其后处理），不算无解
+    const reach = playerReachSet(); // 玩家可达格集合（箱子视作障碍），一次 BFS 复用于全部推站位
+    for (const b of boxes) {
+        const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+        for (const d of DIRS) {
+            if (!canPush(b, d[0], d[1])) continue;
+            if (!reach.has((b.x - d[0]) + ',' + (b.y - d[1]))) continue; // 推站位玩家到不了：不算合法推法
+            return; // 存在合法推法：未成僵局
+        }
+    }
+    floaters.push({
+        text: STUCK_TEXT,
+        x: PAD + BOARD_W / 2,
+        y: PAD + BOARD_H * 0.32,
+        t: 0,
+        dur: 2.2,
+        color: '#ff5540'
+    });
+}
+
+/**
+ * 玩家可达格集合：从管理员当前格 BFS，墙体与箱子视作障碍；
+ * 与演示寻路 findWalkPath 同口径（无向连通域），供僵局检测判定推站位可达性
+ * @returns {Set<string>} 可达格键集合（'x,y'，含管理员所在格）
+ */
+function playerReachSet() {
+    const seen = new Set([player.x + ',' + player.y]);
+    let frontier = [[player.x, player.y]];
+    const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+    while (frontier.length) {
+        const next = [];
+        for (const c of frontier) {
+            for (const d of DIRS) {
+                const nx = c[0] + d[0];
+                const ny = c[1] + d[1];
+                const nk = nx + ',' + ny;
+                if (seen.has(nk) || wallSet.has(nk) || boxAt(nx, ny)) continue;
+                if (!enterAllowed(nx, ny, d[0], d[1])) continue; // 单向地板方向不匹配：该边不可走
+                seen.add(nk);
+                next.push([nx, ny]);
+            }
+        }
+        frontier = next;
+    }
+    return seen;
 }
 
 /**
@@ -865,17 +1451,30 @@ function checkWin() {
 /**
  * 通关结算：切换 won 状态 → 停 BGM / 清快照 / 通关音效 + 金纸屑庆祝 →
  * 判定并持久化最少推数纪录 → 评级 S/A/B/C 并持久化最佳评级 →
- * 成就检查 → 每日一题落盘 → 延迟约 1.15 秒（winRevealTimer 倒计时）弹出结算面板
+ * 成就检查 → 每日一题落盘 → 延迟约 1.15 秒（winRevealTimer 倒计时）弹出结算面板；
+ * 演示复现的通关仅保留庆祝演出，不落任何成绩
  */
 function win() {
     state = 'won';
-    syncDiffLockVisual(); // 通关结算面板：难度解锁视觉态同步
     SFX.bgm.stop(); // 对局结束：停 BGM，让位给通关/新纪录音效
     clearSnapshot(); // 已通关：快照完成使命，予以清除（"再来一局"将重新开局）
     SFX.sbWin();
     spawnConfetti(); // 金纸屑飘落演出（结算面板延迟弹出，先看庆祝）
     const num = layoutIndex + 1; // 关卡序号（1 起），纪录键以序号分键
     const diffId = currentDiffId();
+    if (demoActive) {
+        // 演示复现通关：观演性质，纪录/评级/成就/每日成绩全部不落（demoWin 供结算面板标注）
+        demoActive = false;
+        demoQueue = null;
+        demoWin = true;
+        isNewRecord = false;
+        currentRank = '';
+        freshAchievements = [];
+        updateHud();
+        winRevealTimer = 1.15; // 同款延迟弹出结算面板（面板按 demoWin 标注"最佳解复现"）
+        nextBtnElement.disabled = layoutIndex >= LAYOUTS.length - 1;
+        return;
+    }
     // 纪录判定：推数少于当前难度+关卡的历史最少（或首次通关）即新纪录
     const prev = readBest(diffId, num);
     isNewRecord = prev === 0 || pushes < prev;
@@ -895,16 +1494,238 @@ function win() {
     // 成就检查：须在纪录与评级落盘后判定，全通判定才能读到含本次通关的最新纪录
     freshAchievements = checkAchievements(currentRank);
     // 每日一题：当日关卡的玩家通关即记入当日成绩（重复通关取更优推数）；
-    // 判定与落盘均用开局缓存的归属键（快照跨天续玩昨日局落昨日键），不在 win 时刻现取当日
+    // 判定与落盘均用开局缓存的归属键（快照跨天续玩昨日局落昨日键），不在 win 时刻现取当日；
+    // 推数 ≤ 该关最优+2 另点亮当日完美线（✦，只亮不灭），随成绩一并落档并同步侧栏角标
     if (layoutIndex === dailySessionIndex) {
-        const prevDaily = readDailyDone(dailySessionKey);
-        if (!prevDaily || pushes < prevDaily) {
-            Arcade.saveRaw(DAILY_KEY + '_' + dailySessionKey, String(pushes)); // 隐私模式写失败静默
+        const prevDaily = readDailyRecord(dailySessionKey);
+        if (!prevDaily.p || pushes < prevDaily.p || (isDailyPerfect(pushes, layoutIndex) && !prevDaily.x)) {
+            writeDailyRecord(dailySessionKey, pushes, layoutIndex);
+            refreshDailyBadge(); // 今日完美线新点亮时「今」角标升级为「✦」完美态
         }
     }
+    // 全 S 挑战演出：本次 S 级落盘后若当前难度全部关卡集齐 S 级，金色烟花 + 飘字庆祝；
+    // 与常规新纪录烟花叠成两段式庆祝（评级揭晓音延迟接力，错峰不抢新纪录琶音）
+    if (currentRank === 'S') {
+        let allS = true;
+        for (let i = 0; i < LAYOUTS.length && allS; i++) {
+            if (readRank(diffId, i + 1) !== 'S') allS = false;
+        }
+        if (allS) {
+            FX.recordBurst(); // 金色烟花复用（全屏覆盖层演出，系统减弱动态效果时自动跳过）
+            floaters.push({
+                text: '全 S 达成！' + LAYOUTS.length + ' 关全部 S 级',
+                x: PAD + BOARD_W / 2,
+                y: PAD + CELL * 2,
+                t: 0,
+                dur: 2.2,
+                color: '#ffd23e'
+            });
+            SFX.sbRankS(); // S 级揭晓音作全 S 专属音效（比通关琶音更隆重）
+        }
+    }
+    refreshLayoutBadges(); // 本次通关可能刷新最少推数/评级：同步关卡按钮角标
+    refreshAllSLine(); // 本次 S 级落盘后同步全 S 挑战进度行
     updateHud();
     winRevealTimer = 1.15; // 延长结算延迟：纸屑先行片刻再弹结算面板
     nextBtnElement.disabled = layoutIndex >= LAYOUTS.length - 1; // 末关通关无下一关：禁用按钮（函数守卫兜底见 gotoNextLevel）
+}
+
+/* ===================== 演示最佳解 ===================== */
+
+/**
+ * BFS 玩家走位寻路：从起点格走到终点格的方向步序列，blocked 集合中的格视作障碍。
+ * 仅在演示展开阶段使用（真人走位由玩家自行控制），棋盘规模恒定，BFS 开销可忽略
+ * @param {number} sx 起点列
+ * @param {number} sy 起点行
+ * @param {number} tx 终点列
+ * @param {number} ty 终点行
+ * @param {Set<string>} blocked 障碍格键集（'x,y'：墙体 + 全部箱子）
+ * @returns {Array<{dx: number, dy: number}>|null} 方向步序列（依次执行即到达终点）；起点即终点返回空数组；不可达返回 null
+ */
+function findWalkPath(sx, sy, tx, ty, blocked) {
+    if (sx === tx && sy === ty) return [];
+    // prev 记录 格键 → [前驱格坐标, 迈向本格的方向]，兼作已访问标记
+    const prev = new Map();
+    prev.set(sx + ',' + sy, null);
+    const WALK_DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+    let frontier = [[sx, sy]];
+    while (frontier.length) {
+        const next = [];
+        for (const c of frontier) {
+            for (const d of WALK_DIRS) {
+                const nx = c[0] + d[0];
+                const ny = c[1] + d[1];
+                const nk = nx + ',' + ny;
+                if (blocked.has(nk) || prev.has(nk)) continue;
+                if (!enterAllowed(nx, ny, d[0], d[1])) continue; // 单向地板方向不匹配：该边不可走（与 tryMove 同规则）
+                prev.set(nk, [c, d]);
+                if (nx === tx && ny === ty) {
+                    // 命中终点：回溯前驱链拼接方向步序列（队头为起点的第一步）
+                    const steps = [];
+                    let cur = nk;
+                    while (prev.get(cur)) {
+                        const e = prev.get(cur);
+                        steps.unshift({ dx: e[1][0], dy: e[1][1] });
+                        cur = e[0][0] + ',' + e[0][1];
+                    }
+                    return steps;
+                }
+                next.push([nx, ny]);
+            }
+        }
+        frontier = next;
+    }
+    return null;
+}
+
+/**
+ * 将推步最优解展开为 tryMove 方向队列：每个推步前先寻路到推箱站位（箱子被推方向的
+ * 相反侧一格），把走位步与推步按执行顺序合入队列。展开全程在虚拟棋面上推进
+ * （虚拟箱子集随推步前移），不触碰真实实体
+ * @param {string[]} path 推步解数组（"推前箱列,推前箱行,方向dx,方向dy"，requestSolve 约定）
+ * @returns {Array<{dx: number, dy: number}>|null} tryMove 方向队列；寻路失败（理论不发生，BFS 解保证站位可达）返回 null
+ */
+function expandSolution(path) {
+    const queue = [];
+    const virtualBoxes = boxes.map(b => b.x + ',' + b.y); // 虚拟箱子键集：随推步推进
+    let px = player.x;
+    let py = player.y;
+    for (const step of path) {
+        const parts = step.split(',');
+        const bx = parseInt(parts[0], 10);
+        const by = parseInt(parts[1], 10);
+        const dx = parseInt(parts[2], 10);
+        const dy = parseInt(parts[3], 10);
+        const blocked = new Set(wallSet); // 每推步重建障碍集：墙体不变 + 当前虚拟箱子位置
+        for (const k of virtualBoxes) blocked.add(k);
+        const walk = findWalkPath(px, py, bx - dx, by - dy, blocked);
+        if (!walk) return null;
+        for (const d of walk) queue.push(d); // 空手走位步（不计推数，密排节拍快速走完）
+        queue.push({ dx: dx, dy: dy }); // 推箱步
+        px = bx; // 推完玩家站到箱子原格
+        py = by;
+        const bi = virtualBoxes.indexOf(bx + ',' + by);
+        // 推后箱子按冰面滑行规则推进虚拟位置（与求解器建模/tryMove 同规则；
+        // 阻挡判定用虚拟箱子键集而非真实 boxAt，展开全程不触碰真实实体）——
+        // 缺此步则含冰面关的解在回放展开时虚拟棋面与求解器模型错位，末段寻路失败中断演示
+        let cx = bx + dx;
+        let cy = by + dy;
+        while (tileIce.has(cx + ',' + cy)) {
+            const sx2 = cx + dx;
+            const sy2 = cy + dy;
+            if (wallSet.has(sx2 + ',' + sy2) || virtualBoxes.indexOf(sx2 + ',' + sy2) >= 0) break; // 前方墙/箱：停在当前冰格
+            if (!enterAllowed(sx2, sy2, dx, dy)) break; // 前方单向地板方向不匹配：停在当前冰格
+            cx = sx2;
+            cy = sy2;
+            if (!tileIce.has(cx + ',' + cy)) break; // 滑入非冰格：进入并停
+        }
+        virtualBoxes[bi] = cx + ',' + cy;
+    }
+    return queue;
+}
+
+/**
+ * 启动演示最佳解：任何状态（开始遮罩/进行中/结算面板）均可点——重开当前关从头演示
+ * 完整最优解；后台求 BFS 最优推步解，就绪后逐步回放（复用 tryMove 驱动，
+ * 动画/音效/粒子全套演出照常）。演示中再点本按钮即中断回放
+ */
+function startDemo() {
+    if (isPaused) return; // 暂停中不响应（先恢复再演示）
+    if (demoActive) {
+        stopDemo();
+        return;
+    }
+    if (state === 'ready') {
+        // ready 态（开始遮罩未关）先行入局：与 startGame 同序列转 playing 并起通用开始琶音，
+        // 但跳过"开工"金字与工号子——演示语境直接开演更自然；缺此转移则下方 loadLayout
+        // 对 ready 态不转 playing，遮罩已隐藏而 stepDemo 永不推进，形成无输入死局
+        state = 'playing';
+        SFX.start();
+    }
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur(); // 移除按钮焦点：防空格误触
+    startScreenElement.style.display = 'none';
+    winScreenElement.style.display = 'none';
+    clearSnapshot(); // 演示弃当前进度：清除快照避免下次进页误续玩已被废弃的棋局
+    loadLayout(layoutIndex); // 重开当前关（内部复位演示态并转 playing、收起结算面板）
+    SFX.bgm.start('sokoban'); // 自结算面板/开始遮罩进入需起播 BGM（同名在播则幂等续播）
+    demoActive = true;
+    demoQueue = null; // 先行进入"求解中"等待态，解就绪后开演
+    demoTimer = 0.6; // 首步停顿：留出入场动画与棋面观察时间
+    floaters.push({ // 金色飘字：明示已启动、正在求解
+        text: '演示求解中…',
+        x: PAD + BOARD_W / 2,
+        y: PAD + BOARD_H * 0.32,
+        t: 0,
+        dur: 1.1,
+        color: '#ffd23e'
+    });
+    // 后台求当前初始棋面的最优解（缓存命中/在途合并/Worker 降级均由请求管线处理）；
+    // gen 在 loadLayout 之后捕获：回调经局代次 + 演示态 + 队列态三重校验，
+    // 换局/重开/已中断/已在演到达的旧结果一律丢弃
+    const gen = solveGen;
+    requestSolve(encodeBoard(), path => {
+        if (!demoActive || gen !== solveGen || demoQueue) return;
+        const queue = path ? expandSolution(path) : null;
+        if (!queue || queue.length === 0) {
+            // 求解不可用（Worker 降级/超限/局面异常）：钝响 + 轻震并退出演示
+            SFX.sbBlock();
+            shake = SHAKE_TIME;
+            stopDemo();
+            return;
+        }
+        demoQueue = queue;
+        floaters.push({ // 金色飘字：开演 + 本解推数
+            text: '最佳解 · ' + path.length + ' 推',
+            x: PAD + BOARD_W / 2,
+            y: PAD + BOARD_H * 0.32,
+            t: 0,
+            dur: 1.3,
+            color: '#ffd23e'
+        });
+    });
+    updateHud();
+}
+
+/**
+ * 中断演示回放：清空队列与标志，绿色飘字提示（换关/重开/通关路径经 loadLayout/win
+ * 直接复位标志，不走本函数以免多弹一条飘字）
+ */
+function stopDemo() {
+    if (!demoActive) return;
+    demoActive = false;
+    demoQueue = null;
+    demoTimer = 0;
+    floaters.push({
+        text: '演示已中断',
+        x: PAD + BOARD_W / 2,
+        y: PAD + BOARD_H * 0.32,
+        t: 0,
+        dur: 1.1,
+        color: '#7dff8a'
+    });
+    updateHud();
+}
+
+/**
+ * 演示驱动：渲染循环每帧调用，按 DEMO_STEP_INTERVAL 节拍从队列取步执行 tryMove
+ * （走位步与推步共用节奏）。暂停时冻结不推进；队列耗尽仍未通关或执行失步时
+ * 中断回放（均为防御分支，正常流程解完整覆盖至通关）
+ * @param {number} dt 帧间隔秒数
+ */
+function stepDemo(dt) {
+    if (!demoActive || state !== 'playing' || isPaused) return;
+    demoTimer -= dt;
+    if (demoTimer > 0) return;
+    if (!demoQueue) {
+        demoTimer = 0.1; // 求解中：小步轮询等待开演
+        return;
+    }
+    const d = demoQueue.shift();
+    if (!d || !tryMove(d.dx, d.dy)) {
+        stopDemo(); // 队列耗尽仍未通关 / 执行失步：防御性中断
+        return;
+    }
+    demoTimer = DEMO_STEP_INTERVAL;
 }
 
 /* ===================== 存档键与难度 ===================== */
@@ -920,7 +1741,7 @@ function currentDiffId() {
 /**
  * 生成最少推数纪录存档键：按 难度+关卡序号 分键，各难度纪录互不掺水
  * @param {string} diffId 难度 id
- * @param {number} num 关卡序号（1~12）
+ * @param {number} num 关卡序号（1~42）
  * @returns {string} localStorage 键名
  */
 function bestKey(diffId, num) {
@@ -930,7 +1751,7 @@ function bestKey(diffId, num) {
 /**
  * 读取指定难度+关卡的最少推数纪录
  * @param {string} diffId 难度 id
- * @param {number} num 关卡序号（1~12）
+ * @param {number} num 关卡序号（1~42）
  * @returns {number} 最少推数纪录（0 表示尚无纪录）
  */
 function readBest(diffId, num) {
@@ -941,7 +1762,7 @@ function readBest(diffId, num) {
 /**
  * 生成最佳评级存档键：按 难度+关卡序号 分键，与最少推数纪录同维度隔离
  * @param {string} diffId 难度 id
- * @param {number} num 关卡序号（1~12）
+ * @param {number} num 关卡序号（1~42）
  * @returns {string} localStorage 键名
  */
 function rankKey(diffId, num) {
@@ -951,7 +1772,7 @@ function rankKey(diffId, num) {
 /**
  * 读取指定难度+关卡的历史最佳评级
  * @param {string} diffId 难度 id
- * @param {number} num 关卡序号（1~12）
+ * @param {number} num 关卡序号（1~42）
  * @returns {string} 评级字符（S/A/B/C，尚无纪录时为空字符串）
  */
 function readRank(diffId, num) {
@@ -962,24 +1783,30 @@ function readRank(diffId, num) {
 
 /** 历史最佳统计初始值：best 缺项按此补齐（新增统计向后兼容旧档） */
 const ACH_BEST_DEFAULTS = { wins: 0, rankS: 0, daily: 0 };
-/** 成就定义表（8 条，四档稀有度 普通2/稀有2/史诗3/传说1，顺序即成就墙展示顺序）：
+/** 成就定义表（13 条，四档稀有度 普通2/稀有3/史诗5/传说3，顺序即成就墙展示顺序）：
  *  stat+target 驱动进度条（wins=累计通关次数 / rankS=累计 S 级通关次数 / daily=累计完成每日天数，均持久化于 best）；
- *  无 stat 的事件型成就（S 级/无撤销/无提示/全通）由 checkAchievements 在通关瞬间判定 */
+ *  无 stat 的事件型成就（S 级/无撤销/无提示/连推9/大师全通/全 S/全通）由 checkAchievements 与
+ *  registerCombo 在对应事件瞬间判定 */
 const SOKOBAN_ACHIEVEMENTS = [
     { id: 'sb_first_win', name: '开工大吉', icon: '🚩', rarity: 'common', cat: '成长', desc: '首次通关任意关卡', stat: 'wins', target: 1 },
     { id: 'sb_wins_15', name: '熟手搬运工', icon: '📦', rarity: 'rare', cat: '成长', desc: '累计通关 15 次', stat: 'wins', target: 15 },
     { id: 'sb_rank_s', name: '巧手调度', icon: '🏅', rarity: 'epic', cat: '单局', desc: '任意关卡以 S 级评级通关', target: 0 },
     { id: 'sb_no_undo', name: '一步到位', icon: '🧲', rarity: 'common', cat: '单局', desc: '全程不使用撤销通关任意关卡', target: 0 },
     { id: 'sb_no_hint', name: '心中有图', icon: '🧭', rarity: 'rare', cat: '单局', desc: '全程不使用提示通关任意关卡', target: 0 },
+    { id: 'sb_combo_9', name: '风驰电掣', icon: '🚂', rarity: 'rare', cat: '单局', desc: '单次连推达到 9 箱', target: 0 },
     { id: 'sb_rank_s_6', name: '金牌仓管', icon: '⭐', rarity: 'epic', cat: '成长', desc: '累计 6 次 S 级评级通关', stat: 'rankS', target: 6 },
+    { id: 'sb_rank_s_12', name: '评级收割机', icon: '🌟', rarity: 'epic', cat: '成长', desc: '累计 12 次 S 级评级通关', stat: 'rankS', target: 12 },
     { id: 'sb_daily_3', name: '日日开工', icon: '🗓️', rarity: 'epic', cat: '挑战', desc: '累计完成 3 天每日一题', stat: 'daily', target: 3 },
-    { id: 'sb_wins_72', name: '大厅总管', icon: '🏰', rarity: 'legendary', cat: '挑战', desc: '全部 72 个难度×关卡均已通关', target: 0 }
+    { id: 'sb_daily_7', name: '全勤标兵', icon: '📅', rarity: 'epic', cat: '挑战', desc: '累计完成 7 天每日一题', stat: 'daily', target: 7 },
+    { id: 'sb_hard_all', name: '大师全管', icon: '👑', rarity: 'legendary', cat: '挑战', desc: '大师难度全部 42 关均已通关', target: 0 },
+    { id: 'sb_all_rank_s', name: '完美主义者', icon: '💎', rarity: 'legendary', cat: '挑战', desc: '任意难度集齐全部 42 关 S 级评级', target: 0 },
+    { id: 'sb_wins_108', name: '大厅总管', icon: '🏰', rarity: 'legendary', cat: '挑战', desc: '全部 126 个难度×关卡均已通关', target: 0 }
 ];
 /** 成就墙遮罩层（整层显隐，全屏拦截指针事件） */
 const achWall = document.getElementById('achWall');
 /** 成就墙卡片网格容器（按定义表动态重建） */
 const achGrid = document.getElementById('achGrid');
-/** 成就墙头部计数元素（数字随开墙滚动补间，「/8」中的 8 由 achTotal 提供） */
+/** 成就墙头部计数元素（数字随开墙滚动补间，「/13」中的 13 由 achTotal 提供） */
 const achCountElement = document.getElementById('achCount');
 /** 成就墙头部总数元素（共享库按定义表长度写入） */
 const achTotalElement = document.getElementById('achTotal');
@@ -1000,8 +1827,10 @@ Ach.init({
 /**
  * 通关后检查成就（在 win 的最少推数纪录与评级落盘之后调用，
  * 全通判定读到的纪录已含本次通关）：
- * 开工大吉/熟手搬运工/金牌仓管/日日开工（进度型随写盘自动判定）/
- * 巧手调度（S 级评级）/ 一步到位（无撤销）/ 心中有图（无提示）/ 大厅总管（72 全通）
+ * 开工大吉/熟手搬运工/金牌仓管/评级收割机/日日开工/全勤标兵（进度型随写盘自动判定）/
+ * 巧手调度（S 级评级）/ 一步到位（无撤销）/ 心中有图（无提示）/
+ * 大师全管（大师难度 42 关全通）/ 完美主义者（当前难度 42 关全 S）/
+ * 大厅总管（126 全通）
  * @param {string} rank 本次通关评级（S/A/B/C）
  * @returns {string[]} 本次新解锁的成就 id 列表（供结算面板展示，无新成就时为空数组）
  */
@@ -1022,6 +1851,22 @@ function checkAchievements(rank) {
     if (layoutIndex === dailySessionIndex && !readDailyDone(dailySessionKey)) {
         Ach.trackRunStat('daily', Ach.getStore().best.daily + 1);
     }
+    // 大师全管：仅在大师难度通关时判定——大师难度全部关卡均有最少推数纪录
+    if (currentDiffId() === 'hard') {
+        let hardDone = true;
+        for (let i = 0; i < LAYOUTS.length; i++) {
+            if (readBest('hard', i + 1) <= 0) { hardDone = false; break; }
+        }
+        if (hardDone) Ach.unlock('sb_hard_all');
+    }
+    // 完美主义者：本次 S 级落盘后统计当前难度全部关卡的 S 级收集，集齐即解锁
+    if (rank === 'S') {
+        let allS = true;
+        for (let i = 0; i < LAYOUTS.length && allS; i++) {
+            if (readRank(currentDiffId(), i + 1) !== 'S') allS = false;
+        }
+        if (allS) Ach.unlock('sb_all_rank_s');
+    }
     // 大厅总管：遍历全部难度×关卡组合，最少推数纪录均大于 0 才算全通
     let allDone = true;
     for (let d = 0; d < DIFF_IDS.length && allDone; d++) {
@@ -1029,7 +1874,7 @@ function checkAchievements(rank) {
             if (readBest(DIFF_IDS[d], i + 1) <= 0) { allDone = false; break; }
         }
     }
-    if (allDone) Ach.unlock('sb_wins_72');
+    if (allDone) Ach.unlock('sb_wins_108');
     // 结算面板「成就解锁」行展示用：本次新增的 id 列表（保持定义表顺序）；
     // 进度型成就经共享库 track 内部解锁拿不到返回值，统一用快照差集收集（与 unlock 仅新解锁返回 true 同语义）
     const store = Ach.getStore();
@@ -1078,24 +1923,74 @@ function dailyIndex() {
 }
 
 /**
+ * 读取指定归属日的每日一题存档记录（新格式 JSON {p:推数,x:完美线}；旧版纯数字
+ * 字符串自动兼容为 {p:推数,x:0}；读失败/解析失败/无记录均视为未完成）
+ * @param {string} dateKey 每日一题归属日期串（YYYY-MM-DD，本局归属日或当日）
+ * @returns {{p: number, x: number}} 该日已完成的最少推数 p（0=未完成）与完美线标记 x
+ */
+function readDailyRecord(dateKey) {
+    const raw = Arcade.loadRaw(DAILY_KEY + '_' + dateKey);
+    try {
+        const rec = JSON.parse(raw);
+        if (rec && rec.p > 0) return { p: rec.p, x: rec.x ? 1 : 0 };
+    } catch (e) { /* 旧版纯数字存档落下方解析 */ }
+    const v = parseInt(raw || '0', 10);
+    return { p: Number.isNaN(v) ? 0 : v, x: 0 };
+}
+
+/**
  * 读取指定归属日的每日一题完成推数
  * @param {string} dateKey 每日一题归属日期串（YYYY-MM-DD，本局归属日或当日）
  * @returns {number} 该日已完成的最少推数（0 表示该日尚未完成）
  */
 function readDailyDone(dateKey) {
-    const v = parseInt(Arcade.loadRaw(DAILY_KEY + '_' + dateKey) || '0', 10);
-    return Number.isNaN(v) ? 0 : v;
+    return readDailyRecord(dateKey).p;
 }
 
 /**
- * 刷新开始遮罩上的每日一题信息行：今日题目名 + 完成状态
+ * 判定给定推数是否达成指定关卡的「完美线」（推数 ≤ 该关最优推数 + 容差）
+ * @param {number} pushCount 本次通关推数
+ * @param {number} layoutIdx 关卡序号（下标，取该关 BFS 最优推数作基准）
+ * @returns {boolean} 达成完美线时为 true
+ */
+function isDailyPerfect(pushCount, layoutIdx) {
+    return pushCount <= LAYOUTS[layoutIdx].optimal + DAILY_PERFECT_MARGIN;
+}
+
+/**
+ * 写入指定归属日的每日一题存档记录：推数取更优（更小），完美线只亮不灭
+ * （推数 ≤ 该关最优推数 + DAILY_PERFECT_MARGIN 即点亮；JSON 扩展字段落盘，
+ * 隐私模式写失败静默）
+ * @param {string} dateKey 每日一题归属日期串（YYYY-MM-DD）
+ * @param {number} pushCount 本次通关推数
+ * @param {number} layoutIdx 关卡序号（下标，取该关 BFS 最优推数作基准）
+ */
+function writeDailyRecord(dateKey, pushCount, layoutIdx) {
+    const prev = readDailyRecord(dateKey);
+    const best = prev.p > 0 ? Math.min(prev.p, pushCount) : pushCount;
+    const perfect = isDailyPerfect(best, layoutIdx) || prev.x === 1;
+    Arcade.saveRaw(DAILY_KEY + '_' + dateKey, JSON.stringify({ p: best, x: perfect ? 1 : 0 }));
+}
+
+/**
+ * 刷新侧栏今日关卡按钮的完美线角标：当日记录点亮完美线时「今」升级为「✦」完美态
+ * （进页初始化与当日完美线新点亮时调用；按钮缺失防御性跳过）
+ */
+function refreshDailyBadge() {
+    const btn = document.querySelectorAll('.layout-btn')[dailyIndex()];
+    if (btn) btn.classList.toggle('daily-perfect', readDailyRecord(dailyKey()).x === 1);
+}
+
+/**
+ * 刷新开始遮罩上的每日一题信息行：今日题目名 + 完成状态 + 完美线标记
  * （开始遮罩仅在进页/重开时可见，静态刷新一次即可）
  */
 function updateDailyLine() {
-    const done = readDailyDone(dailyKey()); // 遮罩信息行固定展示当日一题状态
-    dailyLineElement.textContent = done > 0
-        ? '今日一题 · ' + LAYOUTS[dailyIndex()].name + ' · 已完成 ' + done + ' 步'
-        : '今日一题 · ' + LAYOUTS[dailyIndex()].name;
+    const rec = readDailyRecord(dailyKey()); // 遮罩信息行固定展示当日一题状态
+    const base = '今日一题 · ' + LAYOUTS[dailyIndex()].name;
+    dailyLineElement.textContent = rec.p > 0
+        ? base + ' · 已完成 ' + rec.p + ' 步' + (rec.x === 1 ? ' · ✦完美线' : '')
+        : base;
 }
 
 /**
@@ -1130,6 +2025,8 @@ function computeRank() {
 function applyDifficultyUi() {
     undoBtnElement.disabled = currentDiffId() === 'hard';
     updateHintQuota();
+    refreshLayoutBadges(); // 难度切换后关卡角标随新难度纪录刷新
+    refreshAllSLine(); // 难度切换后全 S 挑战进度随新难度统计刷新
 }
 
 /**
@@ -1198,6 +2095,11 @@ function loadLayout(idx) {
         wallSet.add((parseInt(parts[0], 10) + levelOffsetX) + ',' + (parseInt(parts[1], 10) + levelOffsetY));
     }
     goals = grid.goals.map(g => ({ x: g.x + levelOffsetX, y: g.y + levelOffsetY }));
+    // 冰面与单向地板表平移到棋盘坐标（滑行/走入判定与绘制共用）
+    tileIce = new Set();
+    for (const c of grid.ice) tileIce.add((c.x + levelOffsetX) + ',' + (c.y + levelOffsetY));
+    tileArrow = new Map();
+    for (const a of grid.arrows) tileArrow.set((a.x + levelOffsetX) + ',' + (a.y + levelOffsetY), [a.dx, a.dy]);
     // 箱子带入场错峰浮现参数（负 t 表示尚未登场）；管理员在箱子之后压轴登场
     boxes = grid.boxes.map((b, i) => ({
         x: b.x + levelOffsetX,
@@ -1221,6 +2123,8 @@ function loadLayout(idx) {
     isPaused = false; // 新局/重开/换局复位暂停标记，避免上一局的暂停态卡住新局
     pauseScreenElement.style.display = 'none'; // 同步隐藏暂停面板（复位暂停标记时遮罩一并撤下）
     undoStack.length = 0;
+    redoStack.length = 0; // 新局重做分支失效：清空重做栈
+    deadCellSet = computeDeadCells(); // 新局重建静态死格集合（死格预警依据）
     confetti.length = 0;
     dustPool.clear(); // 归还全部尘土粒子（池对象保留复用）
     comboCount = 0; // 新局连击状态清零
@@ -1257,9 +2161,14 @@ function loadLayout(idx) {
     });
     const fromWon = state === 'won'; // 通关结算态换局需重新起播 BGM（进入 won 时已被 stop）；须在下方 state 转换前读取
     if (state !== 'ready') state = 'playing'; // 装载即入局：无论换关/重开/快照恢复均视为进行中（结算面板由本函数末尾收起）
-    syncDiffLockVisual(); // 装载即入局：难度锁定视觉态同步（ready 态保持可选）
+    demoActive = false; // 换局/重开/快照恢复统一中断演示回放（若在演示中被触发）
+    demoQueue = null;
+    demoTimer = 0;
+    demoWin = false; // 新局复位演示复现标记：结算面板回归常规成绩展示
     if (fromWon) SFX.bgm.start('sokoban'); // 新局沿用进行中 BGM，不因换局入口停留在静音态
     winScreenElement.style.display = 'none'; // 结算面板中切换关卡时同步收起结算遮罩
+    refreshLayoutBadges(); // 关卡按钮角标随当前难度纪录刷新（换关/重开/初始化共用入口）
+    refreshAllSLine(); // 全 S 挑战进度行随当前难度刷新
     updateHud();
 }
 
@@ -1470,42 +2379,22 @@ function selectLevel(btn) {
 }
 
 /* 侧栏难度按钮收编共享库：blur→高亮→持久化（序号裸串）→点击音→onChange 统一时序，
- * 棋面保留不重开（难度只影响提示/撤销辅助），最少推数纪录按新难度刷新显示 */
+ * 三档难度随时可切（棋面保留不重开）：辅助手段（提示配额/撤销开关）与新难度的
+ * 纪录显示即时生效，不做对局锁定 */
 const diffCtl = Arcade.bindDifficultyButtons({
     bar: document,
     btnSelector: '.diff-btn', // 本页难度按钮类名与库默认 .difficulty-btn 不同
     storageKey: DIFF_KEY,
     persist: 'index', // 存 DOM 序号裸串，兼容历史存档格式
     canPick(_btn, idx) { return idx !== diffIndex; }, // 复刻原实现"重复点击不响应"守卫：同档重选不发声不落盘
-    lockedDuringPlay: () => state === 'playing', // 对局进行中禁切难度（局中守卫统一收口）
-    onLocked() {
-        SFX.sbBlock(); // 撞墙闷响：局中禁切难度的听觉反馈
-        shake = SHAKE_TIME; // 画面轻震：与撞墙同款反馈强度
-        floaters.push({ // 棋盘上方飘字：明示禁切原因，消除"按钮坏了"的困惑
-            text: '对局中不可切换难度',
-            x: PAD + BOARD_W / 2,
-            y: PAD + BOARD_H * 0.32,
-            t: 0,
-            dur: 1.1,
-            color: '#ff8866' // 橙红：与撞墙/警示同一系的演出色
-        });
-    },
     onChange(_btn, idx) {
         diffIndex = idx;
-        applyDifficultyUi(); // 大师难度：同步置灰侧栏撤销按钮
+        applyDifficultyUi(); // 撤销按钮置灰状态 + 提示配额按新难度即时刷新
         bestPushes = readBest(currentDiffId(), layoutIndex + 1); // 纪录随难度切换显示
         bestRank = readRank(currentDiffId(), layoutIndex + 1); // 最佳评级随难度切换显示
         updateHud();
     }
 });
-
-/**
- * 同步难度按钮锁定视觉态：对局进行中（含暂停）整组置灰并更换悬浮提示，
- * ready / won 态恢复常态（开始遮罩与通关结算面板期间可切难度）
- */
-function syncDiffLockVisual() {
-    diffCtl.setLockedVisual(state === 'playing');
-}
 
 /* 侧栏与遮罩按钮接线：原 HTML 内联 onclick 收编为 JS 冒泡阶段监听，触发行为等价；
  * 关卡按钮 12 枚共用 selectLevel 一个入口，委托到容器按冒泡统一分发
@@ -1519,6 +2408,53 @@ againBtnElement.addEventListener('click', restartLevel); // 结算遮罩：再�
 nextBtnElement.addEventListener('click', gotoNextLevel); // 结算遮罩：下一关（末关通关后按钮禁用）
 undoBtnElement.addEventListener('click', undoMove); // 侧栏撤销：大师难度置灰后 disabled 天然拦截点击
 restartBtnElement.addEventListener('click', restartLevel); // 侧栏重开
+demoBtnElement.addEventListener('click', startDemo); // 侧栏演示最佳解：随时可点，演示中再点即中断
+
+/* 棋面指针输入（提案E+B）：click 点击相邻格移动 + 触屏滑动单步移动共用一套 Pointer Events。
+ * 准入口径与键盘方向键一致：playing 且未暂停且非演示回放（demoActive 挡玩家输入）；
+ * #game 样式已设 touch-action:none，触屏滑动不再触发页面滚动 */
+let pointerStart = null; // 按下起点（含指针 id），抬起时按位移分流滑动/点击
+canvas.addEventListener('pointerdown', e => {
+    pointerStart = { x: e.clientX, y: e.clientY, id: e.pointerId };
+    try { canvas.setPointerCapture(e.pointerId); } catch (_) { /* 指针已释放等边缘场景：忽略，不影响移动 */ }
+});
+canvas.addEventListener('pointerup', e => {
+    if (!pointerStart || e.pointerId !== pointerStart.id) return; // 非按下指针的抬起（多点触控第二指）：忽略
+    const dx = e.clientX - pointerStart.x;
+    const dy = e.clientY - pointerStart.y;
+    pointerStart = null;
+    if (state !== 'playing' || isPaused || demoActive) return; // 与键盘同一准入口径
+    if (Math.hypot(dx, dy) >= 24) {
+        // 滑动（提案B）：主轴方向单步走/推一步
+        if (Math.abs(dx) >= Math.abs(dy)) tryMove(Math.sign(dx), 0);
+        else tryMove(0, Math.sign(dy));
+        return;
+    }
+    // 点击（提案E）：换算画布格子，与管理员正交相邻才移动（避免误触跨格瞬移）
+    const cell = eventToCell(e);
+    if (!cell) return; // 点击落在棋盘区外（信息条/画布边角）
+    const cdx = cell.x - player.x;
+    const cdy = cell.y - player.y;
+    if (Math.abs(cdx) + Math.abs(cdy) === 1) tryMove(cdx, cdy); // 上/下/左/右相邻一格才响应
+});
+
+/**
+ * 指针事件坐标 → 棋盘格坐标：#game 为 content-box（CSS 456×605 + 3px 边框），
+ * getBoundingClientRect 含边框且随页尾 fitStage / 全屏等比缩放，先按显示宽/布局宽
+ * 求缩放系数还原逻辑坐标再减边框与内边距，最后换算格号；越界返回 null
+ * @param {PointerEvent} e 指针事件（取 clientX/clientY）
+ * @returns {{x: number, y: number}|null} 棋盘内格坐标；棋盘区外为 null
+ */
+function eventToCell(e) {
+    const rect = canvas.getBoundingClientRect();
+    const scale = rect.width / canvas.offsetWidth; // 显示宽/布局宽（offsetWidth=462 含边框，与 CSS 等比缩放同步）
+    const bx = (e.clientX - rect.left) / scale - 3; // 还原逻辑坐标并扣除 3px 边框 → 画布绘制坐标
+    const by = (e.clientY - rect.top) / scale - 3;
+    const col = Math.floor((bx - PAD) / CELL);
+    const row = Math.floor((by - PAD) / CELL);
+    if (col < 0 || col >= COLS || row < 0 || row >= ROWS) return null;
+    return { x: col, y: row };
+}
 
 /**
  * 开始游戏（开始遮罩按钮）：隐藏遮罩并进入 playing，开始计时
@@ -1528,7 +2464,6 @@ function startGame() {
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
     startScreenElement.style.display = 'none';
     state = 'playing';
-    syncDiffLockVisual(); // 进入对局：难度锁定视觉态同步
     SFX.start();
     SFX.bgm.start('sokoban'); // 进入对局：起推箱子专属 BGM（通关时停止；中局重开时同名续播无缝衔接）
     goText = { t: 0 }; // 启动"开 工"金字开工字幕：本局的开幕仪式感
@@ -1558,6 +2493,94 @@ function gotoNextLevel() {
     if (layoutIndex >= LAYOUTS.length - 1) return; // 末关无下一关
     const btn = document.querySelector('.layout-btn[data-index="' + (layoutIndex + 1) + '"]');
     if (btn) selectLevel(btn);
+}
+
+/**
+ * 键盘快速换关（[ 上一关 / ] 下一关）：复用侧栏换关流程 selectLevel
+ * （高亮迁移 / 持久化 / 清快照 / 翻关音 / loadLayout），首关按 [ / 末关按 ] 越界静默忽略
+ * @param {number} delta 关卡偏移（+1 下一关 / -1 上一关）
+ */
+function switchLevel(delta) {
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+    const target = layoutIndex + delta;
+    if (target < 0 || target >= LAYOUTS.length) return; // 越界静默：不换关不发声
+    const btn = document.querySelector('.layout-btn[data-index="' + target + '"]');
+    if (btn) selectLevel(btn);
+}
+
+/* ===================== 侧栏增强件：关卡角标 / 全 S 进度行 / 箱子皮肤 ===================== */
+
+/**
+ * 刷新 42 枚关卡按钮角标：有纪录的按钮右上角展示「最佳评级·最少推数」
+ * （评级色由样式表按 data-rank 接管），无纪录的按钮清除角标；
+ * 按当前难度分键读取，换关/通关/难度切换后由各入口调用刷新
+ */
+function refreshLayoutBadges() {
+    const diffId = DIFF_IDS[diffIndex];
+    document.querySelectorAll('.layout-btn').forEach((btn, i) => {
+        const num = i + 1;
+        const best = readBest(diffId, num);
+        if (best > 0) {
+            const rank = readRank(diffId, num);
+            btn.dataset.badge = (rank || '–') + '·' + best;
+            btn.dataset.rank = rank;
+        } else {
+            delete btn.dataset.badge;
+            delete btn.dataset.rank;
+        }
+    });
+}
+
+/**
+ * 刷新全 S 挑战进度行：统计当前难度全部关卡中最佳评级为 S 的数量写入侧栏，
+ * 集齐时追加「已集齐」尾注（专属成就与金光演出在 win 结算内另行触发）
+ */
+function refreshAllSLine() {
+    if (!allSLineElement) return; // 元素缺失防御性跳过（保持旧版 HTML 兼容）
+    const diffId = DIFF_IDS[diffIndex];
+    let count = 0;
+    for (let n = 1; n <= LAYOUTS.length; n++) {
+        if (readRank(diffId, n) === 'S') count++;
+    }
+    allSLineElement.textContent = '全 S 挑战：' + count + ' / ' + LAYOUTS.length +
+        (count === LAYOUTS.length ? ' · 已集齐！' : '');
+}
+
+/**
+ * 恢复持久化的箱子皮肤选择（默认木箱）：存档值不在皮肤表内时兜底回默认，
+ * 并同步按钮高亮态
+ */
+function loadSkin() {
+    const saved = Arcade.loadRaw(KEYS.skin);
+    if (SKIN_DEFS.some(s => s.id === saved)) skinId = saved;
+    syncSkinUi();
+}
+
+/**
+ * 同步皮肤按钮高亮态：按当前 skinId 点亮对应按钮（容器缺失防御性跳过）
+ */
+function syncSkinUi() {
+    if (!skinSelectElement) return;
+    skinSelectElement.querySelectorAll('.skin-btn').forEach(b =>
+        b.classList.toggle('active', b.dataset.skin === skinId));
+}
+
+/**
+ * 绑定皮肤按钮点击：切换 skinId、持久化并点亮按钮（纯外观切换，配选中音效；
+ * 重复点击当前皮肤直接忽略，不刷音效）
+ */
+function bindSkinCtl() {
+    if (!skinSelectElement) return;
+    skinSelectElement.querySelectorAll('.skin-btn').forEach(b => {
+        b.addEventListener('click', () => {
+            if (!SKIN_DEFS.some(s => s.id === b.dataset.skin)) return; // 未知皮肤值防御性忽略
+            if (skinId === b.dataset.skin) return;
+            skinId = b.dataset.skin;
+            Arcade.saveRaw(KEYS.skin, skinId); // 隐私模式写失败静默，不影响本局皮肤切换
+            syncSkinUi();
+            SFX.sbSelect();
+        });
+    });
 }
 
 /* 暂停引擎（共享库 pause-common.js）：守卫准入 → 写标志 → 遮罩显隐 → BGM 挂起/接续
@@ -1625,7 +2648,9 @@ function encodeBoard() {
 /**
  * 打包当前局面为 Worker 求解输入（格子转一维下标，Set/数组均为纯数据可结构化克隆）：
  * @param {number} limit 搜索状态数上限
- * @returns {object} { w, h, walls, goals, boxes, player, limit }（walls/goals/boxes 为一维下标数组）
+ * @returns {object} { w, h, walls, goals, boxes, player, arrows, ice, limit }
+ *          （walls/goals/boxes/ice 为一维下标数组；arrows 为方向码表，0=普通格，
+ *          1上/2下/3左/4右=单向地板允许走入的方向）
  */
 function packProblem(limit) {
     const toIdx = (x, y) => y * COLS + x;
@@ -1634,6 +2659,17 @@ function packProblem(limit) {
         const parts = key.split(',');
         walls.push(toIdx(parseInt(parts[0], 10), parseInt(parts[1], 10)));
     }
+    const arrows = new Array(COLS * ROWS).fill(0);
+    for (const [key, dir] of tileArrow) {
+        const parts = key.split(',');
+        const code = dir[0] === 1 ? 4 : dir[0] === -1 ? 3 : dir[1] === -1 ? 1 : 2;
+        arrows[toIdx(parseInt(parts[0], 10), parseInt(parts[1], 10))] = code;
+    }
+    const ice = [];
+    for (const key of tileIce) {
+        const parts = key.split(',');
+        ice.push(toIdx(parseInt(parts[0], 10), parseInt(parts[1], 10)));
+    }
     return {
         w: COLS,
         h: ROWS,
@@ -1641,6 +2677,8 @@ function packProblem(limit) {
         goals: goals.map(g => toIdx(g.x, g.y)),
         boxes: boxes.map(b => toIdx(b.x, b.y)),
         player: toIdx(player.x, player.y),
+        arrows: arrows,
+        ice: ice,
         limit: limit
     };
 }
@@ -1651,13 +2689,15 @@ function packProblem(limit) {
  * BFS 逻辑：状态 = 排序箱子位集 + '|' + 管理员连通域最小格代表（同箱局同连通域视为同一
  * 状态，天然消除"推箱人绕路"的等价分支）；逐层扩展"某箱沿某方向推一格"的后继
  * （推箱人须经连通域抵达箱子背后格），抵达全箱入点局面后回溯得最短推箱序列。
- * 无冻结死锁剪枝——剪枝只加速不减最优性，但会引入实现风险，从简不从巧
+ * 求解前先做静态死格剪枝：自目标点反向 BFS 标出全部"可被推至目标点"的格子
+ * （反推忽略玩家可达性=乐观超集），推入死格的后继直接丢弃——剪枝只加速不减最优性
  * @param {Object} ctx Worker 全局 self（提供 onmessage / postMessage）；
  *          亦可注入 mock ctx（如 node 沙盒）用于直接驱动求解逻辑做单元验证
  */
 function sokobanSolverMain(ctx) {
     let LIMIT = 500000; // init 下发的搜索上限（缺省兜底同主线程常量）
     const DIRS = [[0, -1], [0, 1], [-1, 0], [1, 0]]; // 四个推动方向
+    const DIR_CODES = [1, 2, 3, 4]; // 方向码：上/下/左/右（与 packProblem 编码一一对应）
     /**
      * 管理员从 from 出发的连通域：墙与箱子为障碍，返回可达一维格下标集合
      * @param {Set<number>} walls 墙体下标集
@@ -1667,7 +2707,7 @@ function sokobanSolverMain(ctx) {
      * @param {number} from 起点一维下标
      * @returns {Set<number>} 可达格集合
      */
-    function reach(walls, bset, w, h, from) {
+    function reach(walls, bset, w, h, from, arrows) {
         const seen = new Set([from]);
         const queue = [from];
         let head = 0;
@@ -1675,12 +2715,14 @@ function sokobanSolverMain(ctx) {
             const cur = queue[head++];
             const cx = cur % w;
             const cy = (cur - cx) / w;
-            for (const d of DIRS) {
+            for (let di = 0; di < 4; di++) {
+                const d = DIRS[di];
                 const nx = cx + d[0];
                 const ny = cy + d[1];
                 if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
                 const k = ny * w + nx;
                 if (seen.has(k) || walls.has(k) || bset.has(k)) continue;
+                if (arrows[k] && arrows[k] !== DIR_CODES[di]) continue; // 单向地板方向不匹配：该边不可走
                 seen.add(k);
                 queue.push(k);
             }
@@ -1716,6 +2758,12 @@ function sokobanSolverMain(ctx) {
         const walls = new Set(p.walls);
         const goals = new Set(p.goals);
         const cap = p.limit || LIMIT;
+        // 新机制解析（与主线程 simulateSlide/enterAllowed 同规则）：arrows=单向地板方向码表、
+        // iceSet=冰面格；任一存在即视为特殊关卡，跳过静态死格剪枝（滑行/方向约束使
+        // "反推可达"模型失真，剪枝只加速不减最优性，跳过即安全）
+        const arrows = p.arrows || [];
+        const iceSet = new Set(p.ice || []);
+        const hasSpecial = arrows.some(v => v) || iceSet.size > 0;
         // 通关局面判定：全部箱子都在目标点
         const isWin = list => {
             for (const b of list) if (!goals.has(b)) return false;
@@ -1723,9 +2771,43 @@ function sokobanSolverMain(ctx) {
         };
         const rootBoxes = p.boxes.slice().sort((a, b) => a - b); // 箱位集恒保持排序：位集键与增量替换都依赖有序
         if (isWin(rootBoxes)) return []; // 起始局面已通关：空路径（理论不可达，防御）
+        // 静态死格剪枝预计算：自目标点反向反推推动，标记全部"可被推至目标点"的格子
+        // （反推忽略玩家可达性属乐观超集，只加速不减推步最优性）；箱子被推入
+        // 非 live 格的后继永无全箱归位可能，直接剪掉，大幅缩减 BFS 状态空间；
+        // 特殊关卡（冰面/单向地板）跳过反推，全部格子放行
+        const live = new Uint8Array(w * h);
+        if (!hasSpecial) {
+            const liveQueue = [];
+            for (const g of goals) {
+                live[g] = 1;
+                liveQueue.push(g);
+            }
+            let liveHead = 0;
+            while (liveHead < liveQueue.length) {
+                const c = liveQueue[liveHead++];
+                const cx = c % w;
+                const cy = (c - cx) / w;
+                for (const d of DIRS) {
+                    // 反向一次推动：箱子自 t 格沿 -d 方向被推入 c 格，推箱人须站在再往前一格
+                    const tx = cx + d[0];
+                    const ty = cy + d[1];
+                    if (tx < 0 || ty < 0 || tx >= w || ty >= h) continue;
+                    const tk = ty * w + tx;
+                    if (walls.has(tk) || live[tk]) continue;
+                    const px = cx + d[0] * 2;
+                    const py = cy + d[1] * 2;
+                    if (px < 0 || py < 0 || px >= w || py >= h) continue;
+                    if (walls.has(py * w + px)) continue;
+                    live[tk] = 1;
+                    liveQueue.push(tk);
+                }
+            }
+        } else {
+            live.fill(1);
+        }
         // 状态键 = 排序箱位集 + '|' + 管理员连通域最小格代表
         const stateKey = (list, rep) => list.join(',') + '|' + rep;
-        const r0 = reach(walls, new Set(rootBoxes), w, h, p.player);
+        const r0 = reach(walls, new Set(rootBoxes), w, h, p.player, arrows);
         let rep0 = -1;
         for (const c of r0) if (rep0 < 0 || c < rep0) rep0 = c;
         const rootKey = stateKey(rootBoxes, rep0);
@@ -1740,29 +2822,47 @@ function sokobanSolverMain(ctx) {
             for (const node of frontier) {
                 if (++expanded > cap) return null; // 状态数超限：放弃求解防卡死
                 const bset = new Set(node.boxes);
-                const reachSet = reach(walls, bset, w, h, node.rep); // 本状态管理员的可达域
-                // 枚举每箱 × 四方向的合法推动：箱子去向格须空，管理员须能抵达箱子背后格
+                const reachSet = reach(walls, bset, w, h, node.rep, arrows); // 本状态管理员的可达域
+                // 枚举每箱 × 四方向的合法推动：箱子去向格须空（且单向地板方向匹配），管理员须能抵达箱子背后格
                 for (let bi = 0; bi < node.boxes.length; bi++) {
                     const b = node.boxes[bi];
                     const bx = b % w;
                     const by = (b - bx) / w;
-                    for (const d of DIRS) {
+                    for (let di = 0; di < 4; di++) {
+                        const d = DIRS[di];
                         const tx = bx + d[0];
                         const ty = by + d[1]; // 箱子去向格
                         if (tx < 0 || ty < 0 || tx >= w || ty >= h) continue;
                         const tk = ty * w + tx;
                         if (walls.has(tk) || bset.has(tk)) continue;
+                        if (arrows[tk] && arrows[tk] !== DIR_CODES[di]) continue; // 单向地板方向不匹配：不可推入
+                        if (!live[tk]) continue; // 静态死格剪枝：推入即永不可达目标点，剪掉该后继
                         const px = bx - d[0];
                         const py = by - d[1]; // 推箱人站位格（箱子背后）
                         if (px < 0 || py < 0 || px >= w || py >= h) continue;
                         const pk = py * w + px;
                         if (walls.has(pk) || bset.has(pk) || !reachSet.has(pk)) continue;
-                        // 推后箱位集：替换该箱后重新排序（位集键依赖有序）
+                        // 冰面滑行：推入 tk 后沿 d 逐格滑到最终停驻格（普通地板/单向格即 tk 本身；
+                        // 前方墙/箱或单向地板方向不匹配则停在当前冰格），与主线程 simulateSlide 同规则
+                        let fk = tk;
+                        while (iceSet.has(fk)) {
+                            const fx = fk % w;
+                            const fy = (fk - fx) / w;
+                            const nx2 = fx + d[0];
+                            const ny2 = fy + d[1];
+                            if (nx2 < 0 || ny2 < 0 || nx2 >= w || ny2 >= h) break;
+                            const nk2 = ny2 * w + nx2;
+                            if (walls.has(nk2) || bset.has(nk2)) break; // 前方墙/箱：停在当前冰格
+                            if (arrows[nk2] && arrows[nk2] !== DIR_CODES[di]) break; // 前方单向地板不匹配：停在当前冰格
+                            fk = nk2;
+                            if (!iceSet.has(fk)) break; // 滑入非冰格：进入并停
+                        }
+                        // 推后箱位集：替换该箱为滑行终格后重新排序（位集键依赖有序）
                         const nb = node.boxes.slice();
-                        nb[bi] = tk;
+                        nb[bi] = fk;
                         nb.sort((a, b2) => a - b2);
                         // 推完管理员站在原箱位：算新连通域代表，得到后继状态键
-                        const nr = reach(walls, new Set(nb), w, h, b);
+                        const nr = reach(walls, new Set(nb), w, h, b, arrows);
                         let nrep = -1;
                         for (const c of nr) if (nrep < 0 || c < nrep) nrep = c;
                         const key = stateKey(nb, nrep);
@@ -1983,6 +3083,9 @@ function updateEffects(dt) {
             e.squash -= dt / SQUASH_DUR; // 强度随时间线性回落
             if (e.squash <= 0) e.squash = 0;
         }
+        if (e.deadGlow > 0) {
+            e.deadGlow = Math.max(0, e.deadGlow - dt); // 死格预警红光随时间渐灭
+        }
     }
     // 尘土粒子推进：池活跃区正向遍历，重力下坠 + 水平空气阻力衰减，sweep 回收死粒零分配
     for (let i = 0; i < dustPool.n; i++) {
@@ -2055,9 +3158,9 @@ function updateEffects(dt) {
             d.x = Math.random() * viewW;
         }
     }
-    // 用时累计（仅进行中且未暂停且成就墙未打开；rAF 后台暂停 + dt 封顶 + isPaused 门控，
-    // 手动暂停/失焦暂停/切后台/看成就墙均不会虚增用时——推箱的计时同样要求公平）
-    if (state === 'playing' && !isPaused && !Ach.isOpen()) {
+    // 用时累计（仅进行中且未暂停且成就墙未打开且非演示回放；rAF 后台暂停 + dt 封顶 + isPaused 门控，
+    // 手动暂停/失焦暂停/切后台/看成就墙均不会虚增用时——推箱的计时同样要求公平；演示观演不计本人用时）
+    if (state === 'playing' && !isPaused && !Ach.isOpen() && !demoActive) {
         elapsed += dt;
         const sec = Math.floor(elapsed);
         if (sec !== lastShownSec) {
@@ -2072,27 +3175,54 @@ function updateEffects(dt) {
             winRevealTimer = 0;
             animateCountUp(finalMovesElement, pushes, v => String(v)); // 推数滚动落定
             animateCountUp(finalTimeElement, elapsed, formatTime);    // 用时滚动落定
-            newRecordElement.style.display = isNewRecord ? 'block' : 'none';
-            // 每日一题完成标记：本局归属日关卡的玩家通关在结算面板点亮（与落盘判定同一归属）
-            dailyDoneElement.style.display = layoutIndex === dailySessionIndex ? 'block' : 'none';
-            // 成就解锁提示：本次通关有新成就时绿色展示成就名（顿号连接多个）
-            if (freshAchievements.length > 0) {
-                const names = freshAchievements.map(id => {
-                    const meta = SOKOBAN_ACHIEVEMENTS.find(a => a.id === id);
-                    return meta ? meta.name : id;
-                }).join('、');
-                achUnlockedElement.textContent = '成就解锁：' + names;
-                achUnlockedElement.style.display = 'block';
-            } else {
+            if (demoWin) {
+                // 演示复现结算：成绩行全部不展示，徽章以金星沿用 S 级金光标注"最佳解复现"
+                newRecordElement.style.display = 'none';
+                dailyDoneElement.style.display = 'none';
                 achUnlockedElement.style.display = 'none';
+                winWasteElement.style.display = 'none'; // 演示复现不计成绩，浪费推数行一并隐藏
+                winRankElement.textContent = '★';
+                winRankElement.className = 'rank-badge rank-s';
+                winRankDescElement.textContent = optimalPushes > 0
+                    ? '最佳解复现 · ' + pushes + ' 推（BFS 最优 ' + optimalPushes + '）· 不计成绩'
+                    : '最佳解复现 · 不计成绩';
+            } else {
+                newRecordElement.style.display = isNewRecord ? 'block' : 'none';
+                // 每日一题完成标记：本局归属日关卡的玩家通关在结算面板点亮（与落盘判定同一归属）；
+                // 本次推数压线完美线或当日已亮完美线时追加「✦完美线」标识
+                dailyDoneElement.style.display = layoutIndex === dailySessionIndex ? 'block' : 'none';
+                if (layoutIndex === dailySessionIndex) {
+                    dailyDoneElement.textContent = readDailyRecord(dailySessionKey).x === 1 || isDailyPerfect(pushes, layoutIndex)
+                        ? '今日一题完成 · ✦完美线'
+                        : '今日一题完成';
+                }
+                // 成就解锁提示：本次通关有新成就时绿色展示成就名（顿号连接多个）
+                if (freshAchievements.length > 0) {
+                    const names = freshAchievements.map(id => {
+                        const meta = SOKOBAN_ACHIEVEMENTS.find(a => a.id === id);
+                        return meta ? meta.name : id;
+                    }).join('、');
+                    achUnlockedElement.textContent = '成就解锁：' + names;
+                    achUnlockedElement.style.display = 'block';
+                } else {
+                    achUnlockedElement.style.display = 'none';
+                }
+                // 评级徽章：大字评级 + 分级配色 class；副标题展示评级依据（推数比率 + 提示封顶）
+                winRankElement.textContent = currentRank;
+                winRankElement.className = 'rank-badge rank-' + currentRank.toLowerCase();
+                winRankDescElement.textContent = optimalPushes > 0
+                    ? '推数 ' + pushes + ' / 最优 ' + optimalPushes + ' · 提示 ' + hintsUsed + ' 次'
+                    : '提示 ' + hintsUsed + ' 次';
+                // 浪费推数：推数与 BFS 最优推数的差值；optimalPushes=0 表示求解降级/失败无从比较，整行隐藏
+                if (optimalPushes > 0) {
+                    const waste = pushes - optimalPushes;
+                    winWasteElement.textContent = waste === 0 ? '已达最优推数！' : '比最优多 ' + waste + ' 推';
+                    winWasteElement.style.display = 'block';
+                } else {
+                    winWasteElement.style.display = 'none';
+                }
+                if (currentRank === 'S') SFX.sbRankS(); // S 级专属：评级揭晓时刻的华丽琶音
             }
-            // 评级徽章：大字评级 + 分级配色 class；副标题展示评级依据（推数比率 + 提示封顶）
-            winRankElement.textContent = currentRank;
-            winRankElement.className = 'rank-badge rank-' + currentRank.toLowerCase();
-            winRankDescElement.textContent = optimalPushes > 0
-                ? '推数 ' + pushes + ' / 最优 ' + optimalPushes + ' · 提示 ' + hintsUsed + ' 次'
-                : '提示 ' + hintsUsed + ' 次';
-            if (currentRank === 'S') SFX.sbRankS(); // S 级专属：评级揭晓时刻的华丽琶音
             winScreenElement.style.display = 'block';
         }
     }
@@ -2196,6 +3326,55 @@ function drawBoard(timeSec) {
                 // 地板：深褐双色棋盘格（奇偶交错），暖色仓库地坪质感
                 ctx.fillStyle = (x + y) % 2 === 0 ? '#2a2016' : '#251b12';
                 ctx.fillRect(px, py, CELL, CELL);
+                const key = x + ',' + y;
+                if (tileIce.has(key)) {
+                    // 冰面：冷青底色叠加斜向高光条纹（角度固定，确定性绘制）
+                    ctx.fillStyle = 'rgba(120,210,240,0.30)';
+                    ctx.fillRect(px, py, CELL, CELL);
+                    ctx.strokeStyle = 'rgba(216,243,255,0.35)';
+                    ctx.lineWidth = 2;
+                    for (let s = -1; s < 3; s++) {
+                        ctx.beginPath();
+                        ctx.moveTo(px + s * 16 + 4, py + CELL);
+                        ctx.lineTo(px + s * 16 + 4 + CELL - 8, py);
+                        ctx.stroke();
+                    }
+                    ctx.strokeStyle = 'rgba(216,243,255,0.55)'; // 冰面边缘薄冰棱
+                    ctx.lineWidth = 1;
+                    ctx.strokeRect(px + 1.5, py + 1.5, CELL - 3, CELL - 3);
+                }
+                const arr = tileArrow.get(key);
+                if (arr) {
+                    // 单向地板：磨砂垫底 + 琥珀箭头（与目标点同色系，指向唯一允许走入的方向）
+                    ctx.fillStyle = 'rgba(255,168,64,0.14)';
+                    ctx.fillRect(px, py, CELL, CELL);
+                    const cx2 = px + CELL / 2;
+                    const cy2 = py + CELL / 2;
+                    ctx.strokeStyle = 'rgba(255,168,64,0.9)';
+                    ctx.lineWidth = 3;
+                    ctx.lineCap = 'round';
+                    ctx.lineJoin = 'round';
+                    ctx.beginPath();
+                    if (arr[0] === -1) { // ←
+                        ctx.moveTo(cx2 + 10, cy2 - 9);
+                        ctx.lineTo(cx2 - 10, cy2);
+                        ctx.lineTo(cx2 + 10, cy2 + 9);
+                    } else if (arr[0] === 1) { // →
+                        ctx.moveTo(cx2 - 10, cy2 - 9);
+                        ctx.lineTo(cx2 + 10, cy2);
+                        ctx.lineTo(cx2 - 10, cy2 + 9);
+                    } else if (arr[1] === -1) { // ↑
+                        ctx.moveTo(cx2 - 9, cy2 + 10);
+                        ctx.lineTo(cx2, cy2 - 10);
+                        ctx.lineTo(cx2 + 9, cy2 + 10);
+                    } else { // ↓
+                        ctx.moveTo(cx2 - 9, cy2 - 10);
+                        ctx.lineTo(cx2, cy2 + 10);
+                        ctx.lineTo(cx2 + 9, cy2 - 10);
+                    }
+                    ctx.stroke();
+                    ctx.lineCap = 'butt';
+                }
             }
         }
     }
@@ -2256,47 +3435,93 @@ function drawBox(b) {
     ctx.globalAlpha = alpha;
     ctx.translate(cx, cy);
     ctx.scale(sx, sy);
-    // 箱体渐变：入点状态整体镀金
+    // 箱体渐变：入点统一镀金（保持「箱子就位」视觉语义），其余按当前皮肤取色
+    const st = onGoal ? GOAL_STYLE : SKIN_STYLES[skinId];
     const grad = ctx.createLinearGradient(0, -19, 0, 19);
-    grad.addColorStop(0, onGoal ? '#eec36a' : '#c99a58');
-    grad.addColorStop(1, onGoal ? '#a8781f' : '#8a5e30');
+    grad.addColorStop(0, st.top);
+    grad.addColorStop(1, st.bottom);
     if (onGoal) {
         ctx.shadowColor = 'rgba(255,210,62,0.55)';
         ctx.shadowBlur = 12; // 入点柔光（scale 变换内，随箱体同步形变）
+    } else if (b.deadGlow > 0) {
+        // 死格预警红光：与入点金光互斥（入点必然不是死格），强度随剩余时长渐灭
+        const glow = 0.25 + 0.5 * (b.deadGlow / DEAD_GLOW_DUR);
+        ctx.shadowColor = 'rgba(255,85,64,' + glow.toFixed(3) + ')';
+        ctx.shadowBlur = 16;
     }
     ctx.fillStyle = grad;
     roundRect(-19, -19, 38, 38, 5);
     ctx.fill();
     ctx.shadowBlur = 0;
     // 外框
-    ctx.strokeStyle = onGoal ? '#8a5f16' : '#5c3d1c';
+    ctx.strokeStyle = st.edge;
     ctx.lineWidth = 2;
     roundRect(-19, -19, 38, 38, 5);
     ctx.stroke();
-    // 横板缝
-    ctx.strokeStyle = 'rgba(80,52,22,0.55)';
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.moveTo(-19, -6.5);
-    ctx.lineTo(19, -6.5);
-    ctx.moveTo(-19, 6.5);
-    ctx.lineTo(19, 6.5);
-    ctx.stroke();
-    // 交叉斜撑
-    ctx.strokeStyle = 'rgba(80,52,22,0.4)';
-    ctx.beginPath();
-    ctx.moveTo(-16, -16);
-    ctx.lineTo(16, 16);
-    ctx.moveTo(16, -16);
-    ctx.lineTo(-16, 16);
-    ctx.stroke();
-    // 四角铆钉
-    ctx.fillStyle = 'rgba(56,36,14,0.9)';
-    for (const rx of [-14, 14]) {
-        for (const ry of [-14, 14]) {
+    if (skinId === 'ice' && !onGoal) {
+        // 冰块纹理：左上高光斜杠 + 内部冰裂纹（与描边同色系淡化）
+        ctx.strokeStyle = 'rgba(255,255,255,0.6)';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(-13, -7);
+        ctx.lineTo(-7, -13);
+        ctx.moveTo(-10, 4);
+        ctx.lineTo(4, -10);
+        ctx.stroke();
+        ctx.strokeStyle = 'rgba(61,127,166,0.5)';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(-6, 14);
+        ctx.lineTo(0, 4);
+        ctx.lineTo(10, 9);
+        ctx.moveTo(0, 4);
+        ctx.lineTo(5, -5);
+        ctx.stroke();
+    } else if (skinId === 'melon' && !onGoal) {
+        // 西瓜纹理：深绿弧形条纹 + 深色籽点
+        ctx.strokeStyle = 'rgba(44,107,34,0.55)';
+        ctx.lineWidth = 4;
+        for (const sx of [-11, 0, 11]) {
             ctx.beginPath();
-            ctx.arc(rx, ry, 1.8, 0, Math.PI * 2);
-            ctx.fill();
+            ctx.moveTo(sx, -16);
+            ctx.quadraticCurveTo(sx + (sx >= 0 ? 6 : -6), 0, sx, 16);
+            ctx.stroke();
+        }
+        ctx.fillStyle = 'rgba(30,50,20,0.9)';
+        for (const sx of [-7, 8]) {
+            for (const sy of [-7, 9]) {
+                ctx.beginPath();
+                ctx.ellipse(sx, sy, 1.6, 2.6, sx > 0 ? 0.5 : -0.5, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        }
+    } else {
+        // 木箱纹理（默认外观；入点镀金态沿用木质纹理保持原有观感）
+        // 横板缝
+        ctx.strokeStyle = 'rgba(80,52,22,0.55)';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(-19, -6.5);
+        ctx.lineTo(19, -6.5);
+        ctx.moveTo(-19, 6.5);
+        ctx.lineTo(19, 6.5);
+        ctx.stroke();
+        // 交叉斜撑
+        ctx.strokeStyle = 'rgba(80,52,22,0.4)';
+        ctx.beginPath();
+        ctx.moveTo(-16, -16);
+        ctx.lineTo(16, 16);
+        ctx.moveTo(16, -16);
+        ctx.lineTo(-16, 16);
+        ctx.stroke();
+        // 四角铆钉
+        ctx.fillStyle = 'rgba(56,36,14,0.9)';
+        for (const rx of [-14, 14]) {
+            for (const ry of [-14, 14]) {
+                ctx.beginPath();
+                ctx.arc(rx, ry, 1.8, 0, Math.PI * 2);
+                ctx.fill();
+            }
         }
     }
     // 入点中心金点：箱子就位的点睛标记
@@ -2547,9 +3772,10 @@ function draw(timeSec) {
 /* ===================== 键盘输入 ===================== */
 
 /**
- * 全局键盘控制：P/空格暂停/继续 / 方向键 / WASD 移动（支持按住连发）/ U 撤销 /
+ * 全局键盘控制：空格暂停/继续 / P 演示最佳解（随时开关，klotski 同款）/ 方向键 /
+ * WASD 移动（支持按住连发）/ U 撤销 / Shift+U 重做 / [ ] 快捷上一关/下一关 /
  * R 重开 / H 提示，并阻止方向键与空格滚动页面；
- * 暂停中仅空格（恢复）与 R（重开）可用
+ * 暂停中仅空格（恢复）与 R（重开）可用，P 演示在暂停中不响应
  * @param {KeyboardEvent} e 键盘事件
  */
 document.addEventListener('keydown', e => {
@@ -2557,9 +3783,9 @@ document.addEventListener('keydown', e => {
     // 墙打开期间吞掉其余全部按键，防止墙后误走子/撤销/暂停
     // （指针事件已由全屏遮罩拦截，键盘由此守卫兜底）
     if (Ach.isOpen()) return;
-    // P/空格手动暂停/继续（P 键对齐多数派游戏，空格保留兼容原有习惯）：
+    // 空格手动暂停/继续（P 键已让位给演示最佳解，键位对齐 klotski）：
     // 开始/重开/再来一局按钮点击后均已 blur 焦点，空格不会误触发按钮
-    if (e.code === 'Space' || e.code === 'KeyP') {
+    if (e.code === 'Space') {
         e.preventDefault();
         if (!e.repeat) togglePause(); // 防长按连发：系统按键重复率下反复切换暂停
         return;
@@ -2568,6 +3794,21 @@ document.addEventListener('keydown', e => {
     // 防止暂停期间误走子/撤销/提示
     if (isPaused) {
         if (!e.repeat && (e.key === 'r' || e.key === 'R')) restartLevel(); // 防长按反复重开
+        return;
+    }
+    // P 键开关演示：未演示时启动，演示中再按即中断（startDemo 内部处理开关语义，
+    // klotski 同款）；暂停中不响应（已被上方 isPaused 分支拦截）
+    if ((e.key === 'p' || e.key === 'P') && !e.repeat) { // !e.repeat 防长按连发反复开关演示
+        e.preventDefault();
+        startDemo();
+        return;
+    }
+    if (demoActive) return; // 演示回放中：方向/WASD/U/R/H 全部屏蔽（空格暂停已在上方处理，观演不受打扰）
+    // [ ] 快捷切关：与侧栏按钮同链路（selectLevel 装载），进行中随时换关；
+    // 首末关越界静默忽略，!e.repeat 防长按连发跳关
+    if (e.key === '[' || e.key === ']') {
+        e.preventDefault();
+        if (!e.repeat) switchLevel(e.key === ']' ? 1 : -1);
         return;
     }
     const dirMap = {
@@ -2586,7 +3827,8 @@ document.addEventListener('keydown', e => {
     }
     if (e.repeat) return; // 撤销/重开/提示屏蔽长按连发
     if (e.key === 'u' || e.key === 'U') {
-        undoMove();
+        if (e.shiftKey) redoMove(); // Shift+U 重做：恢复上一次被撤销的推箱
+        else undoMove();
         return;
     }
     if (e.key === 'r' || e.key === 'R') {
@@ -2642,6 +3884,7 @@ function renderLoop(now) {
         const dt = Math.min((now - lastRender) / 1000, 0.05);
         lastRender = now;
         updateEffects(dt);
+        stepDemo(dt); // 演示最佳解驱动：按节拍从队列取步执行 tryMove（非演示态内部直接早退）
         draw(now / 1000); // draw(timeSec) 为秒口径：目标点呼吸/提示脉冲等按秒计相
     } catch (err) {
         console.error('[sokoban] 渲染帧异常（已跳过本帧，循环继续）：', err);
@@ -2664,6 +3907,7 @@ if (readDailyDone(dailyKey()) === 0) {
 // 今日关卡按钮打上「今」角标（日期→关卡映射会话内恒定，标记一次即可；按钮缺失防御性跳过）
 const dailyBtn = document.querySelectorAll('.layout-btn')[dailyIndex()];
 if (dailyBtn) dailyBtn.classList.add('daily');
+refreshDailyBadge(); // 当日已点亮完美线时「今」角标升级为「✦」完美态
 // 先清空 HTML 默认高亮再点亮恢复项，避免上次选择非首个时出现双高亮
 document.querySelectorAll('.layout-btn').forEach(b => b.classList.remove('active'));
 document.querySelectorAll('.layout-btn')[layoutIndex].classList.add('active');
@@ -2677,6 +3921,8 @@ if (!Number.isNaN(savedDiffIndex) && savedDiffIndex >= 0 && savedDiffIndex < DIF
 diffCtl.sync(diffIndex);
 applyDifficultyUi();
 loadLayout(layoutIndex);
+loadSkin(); // 恢复上次的箱子皮肤选择并同步按钮高亮
+bindSkinCtl(); // 绑定皮肤按钮点击切换
 // 进度镜像快照恢复：核心状态创建后、默认开新局之前执行。
 // 恢复成功 → 已切到快照关卡/难度并摆好棋面与推数，直接调 startGame 进入可玩状态，
 // 并在棋盘上飘字提示"已恢复上次进度"；
@@ -2756,8 +4002,8 @@ window.__ARCADE_TESTS__ = [
             state = saved.st; pushes = saved.p; elapsed = saved.e;
         }
     } },
-    // 纪录键空间：3 难度 × 24 关卡 = 72 键，best/rank 两族键均含难度与序号段
-    { name: 'bestKey/rankKey 72 键', fn: () => {
+    // 纪录键空间：3 难度 × LAYOUTS.length 关卡 = 126 键（当前 42 关），best/rank 两族键均含难度与序号段
+    { name: 'bestKey/rankKey 126 键', fn: () => {
         const best = new Set();
         const rank = new Set();
         for (const d of DIFF_IDS) {
@@ -2768,7 +4014,8 @@ window.__ARCADE_TESTS__ = [
                 rank.add(rankKey(d, n));
             }
         }
-        if (best.size !== 72 || rank.size !== 72) throw new Error('键数非 72: ' + best.size + '/' + rank.size);
+        const expect = DIFF_IDS.length * LAYOUTS.length;
+        if (best.size !== expect || rank.size !== expect) throw new Error('键数非 ' + expect + ': ' + best.size + '/' + rank.size);
     } },
     // 无纪录兜底：readBest 得 0 / readRank 得空串，显示层转 —
     { name: 'readBest/readRank 兜底', fn: () => {
@@ -2791,6 +4038,26 @@ window.__ARCADE_TESTS__ = [
         if (!Number.isInteger(idx) || idx < 0 || idx >= LAYOUTS.length) throw new Error('每日序号越界: ' + idx);
         if (dailyIndex() !== idx) throw new Error('每日序号非确定');
     } },
+    // 每日完美线：JSON 扩展存档读写 + 旧版纯数字兼容 + 推数取更优 + 完美线只亮不灭
+    { name: '每日完美线存档', fn: () => {
+        const raw = DAILY_KEY + '_' + dailyKey();
+        const savedRaw = Arcade.loadRaw(raw);
+        try {
+            Arcade.saveRaw(raw, '7'); // 旧版纯数字格式
+            if (JSON.stringify(readDailyRecord(dailyKey())) !== '{"p":7,"x":0}') throw new Error('旧格式应解析得 p=7 x=0');
+            const optimal = LAYOUTS[dailyIndex()].optimal;
+            writeDailyRecord(dailyKey(), optimal + DAILY_PERFECT_MARGIN, dailyIndex()); // 恰好压线（推数 7 更优保留）
+            if (JSON.stringify(readDailyRecord(dailyKey())) !== '{"p":7,"x":1}') throw new Error('压线应亮完美线且推数取更优');
+            writeDailyRecord(dailyKey(), optimal + DAILY_PERFECT_MARGIN + 1, dailyIndex()); // 未压线
+            if (JSON.stringify(readDailyRecord(dailyKey())) !== '{"p":7,"x":1}') throw new Error('完美线应只亮不灭');
+            Arcade.saveRaw(raw, String(optimal + DAILY_PERFECT_MARGIN + 1)); // 旧格式且未压线
+            if (JSON.stringify(readDailyRecord(dailyKey())) !== '{"p":' + (optimal + DAILY_PERFECT_MARGIN + 1) + ',"x":0}') {
+                throw new Error('旧格式未压线应解析得 x=0');
+            }
+        } finally {
+            if (!savedRaw) Arcade.removeRaw(raw); else Arcade.saveRaw(raw, savedRaw); // 还原现场
+        }
+    } },
     // 评级分档：比率定档 S/A/B/C + 提示次数封顶（1~2 次最高 A、≥3 次最高 B，封顶只降不升）+ 无基准兜底 C
     { name: 'computeRank 评级分档', fn: () => {
         const saved = { op: optimalPushes, p: pushes, h: hintsUsed };
@@ -2812,6 +4079,23 @@ window.__ARCADE_TESTS__ = [
             if (computeRank() !== 'C') throw new Error('无求解基准应兜底 C');
         } finally {
             optimalPushes = saved.op; pushes = saved.p; hintsUsed = saved.h;
+        }
+    } },
+    // P 键开关演示：未演示时按 P 启动（demoActive 置位进入求解等待态），演示中再按即中断；
+    // 派发合成 keydown 走真实键盘接线（startDemo/stopDemo 开关语义，klotski 同款）
+    { name: 'P 键开关演示', fn: () => {
+        const saved = { li: layoutIndex, da: demoActive, dq: demoQueue, st: state };
+        try {
+            loadLayout(0);
+            state = 'playing';
+            demoActive = false; demoQueue = null;
+            document.dispatchEvent(new KeyboardEvent('keydown', { key: 'p', cancelable: true }));
+            if (!demoActive) throw new Error('P 键未启动演示');
+            document.dispatchEvent(new KeyboardEvent('keydown', { key: 'p', cancelable: true }));
+            if (demoActive) throw new Error('演示中按 P 未中断');
+        } finally {
+            loadLayout(saved.li);
+            demoActive = saved.da; demoQueue = saved.dq; state = saved.st;
         }
     } },
 ];

@@ -56,7 +56,9 @@
        S23 推箱子核心     —— bestKey/rankKey 键拼装（难度×关卡序号）+ 空存档 readBest + hashStr
                               种子哈希确定性 + buildGrid 地图解析 + canPush 推箱规则四例
                               （放行/双箱相抵/撞墙/人位身后放行）+ 关卡按钮钉扎开工热身后
-                              boxAt/isGoal 摆盘定位（居中偏移坐标）
+                              boxAt/isGoal 摆盘定位（居中偏移坐标）+ 对局中切难度即时生效
+                              （2026-12-06 移除局中锁定）+ 演示最佳解按钮/P 键快捷链路 +
+                              findWalkPath 闭环走廊绕障寻路与不可达 null
      注：S9~S16、S23 与 S19 均以 ?embed=1 加载真实游戏页（S9~S15、S23 为白盒面直调页内纯函数、
          S16/S19 黑盒），先断言公共库握手两条报到——
          改 audio.js / fx.js / fullscreen.js 后重跑本页即可完成全部八页行为级回归；
@@ -350,7 +352,7 @@ async function s5_windowExpires() {
  *  种子覆盖三代存档形态与损坏档，断言全部落在成就殿堂面板的可见结果：
  *  v1 纯数组（贪吃蛇 2 项）· v1 数组含超额脏键（俄罗斯方块 10 键含 2 枚成就表外脏键 → 面板自然钳位 8/11）
  *  · 过渡对象型 {unlocked:[...]}（小蜜蜂 10 项全满）· 损坏 JSON（吃豆人 → 0）
- *  · v2 现行对象型 {unlocked:{id:时间戳}}（推箱子 2 项 → 面板 22/69） */
+ *  · v2 现行对象型 {unlocked:{id:时间戳}}（推箱子 2 项 → 面板 22/74） */
 async function s6_achAggregate() {
     lsClear();
     const snakeIds = ['score100', 'length30'];
@@ -368,15 +370,15 @@ async function s6_achAggregate() {
     const byName = new Map(secs.map(s => [s.querySelector('.th-sec-head b').textContent, s]));
     const count = n => (byName.get(n) ? byName.get(n).querySelector('.th-sec-count').textContent : '缺行'); // 「已解锁/总数」
     const locked = n => (byName.get(n) ? byName.get(n).querySelectorAll('.th-q').length : -1);           // 未解锁缩略图上的问号遮罩数
-    ok(doc.getElementById('thTotal').textContent === '22 / 69', '殿堂总数不为 22/69（实际 ' + doc.getElementById('thTotal').textContent + '）');
+    ok(doc.getElementById('thTotal').textContent === '22 / 74', '殿堂总数不为 22/74（实际 ' + doc.getElementById('thTotal').textContent + '）');
     ok(secs.length === 8, '殿堂游戏行数不为 8（实际 ' + secs.length + '）');
     ok(count('贪吃蛇') === '2/8', '贪吃蛇行计数不为 2/8（实际 ' + count('贪吃蛇') + '）');
     ok(count('俄罗斯方块') === '8/11', '脏键未被成就表钳位到 8/11（实际 ' + count('俄罗斯方块') + '）');
     ok(count('吃豆人') === '0/8', '损坏 JSON 未按 0 容错（实际 ' + count('吃豆人') + '）');
     ok(count('小蜜蜂') === '10/10', '对象型存档计数不为 10/10（实际 ' + count('小蜜蜂') + '）');
-    ok(count('推箱子') === '2/8', 'v2 对象型存档计数不为 2/8（实际 ' + count('推箱子') + '）');
-    ok(locked('贪吃蛇') === 6 && locked('俄罗斯方块') === 3 && locked('小蜜蜂') === 0 && locked('推箱子') === 6, '未解锁问号遮罩数与存档不符');
-    return '仅凭存档 + DOM：殿堂 22/69、八行齐全、计数 2/8·8/11·0/8·10/10·2/8 全对、问号遮罩 6/3/0·6';
+    ok(count('推箱子') === '2/13', 'v2 对象型存档计数不为 2/13（实际 ' + count('推箱子') + '）');
+    ok(locked('贪吃蛇') === 6 && locked('俄罗斯方块') === 3 && locked('小蜜蜂') === 0 && locked('推箱子') === 11, '未解锁问号遮罩数与存档不符');
+    return '仅凭存档 + DOM：殿堂 22/74、八行齐全、计数 2/8·8/11·0/8·10/10·2/13 全对、问号遮罩 6/3/0·11';
 }
 
 /**
@@ -767,8 +769,43 @@ async function s23_sokobanCore() {
     ok(win.canPush(g2.boxes[0], 1, 0, g2) === false, '箱右推撞其它箱未拦截');
     ok(win.canPush(g.boxes[0], 0, -1, g) === false, '箱上推撞墙未拦截');
     ok(win.canPush(g.boxes[0], -1, 0, g) === true, '箱左推（人位身后为空）未放行');
+    // 新机制（极寒冰仓包）：单向地板方向校验 + 冰面/箭头解析——
+    const g3 = win.buildGrid(['######', '#@>$.#', '######']); // '>' 单向格 (2,1)、箱 (3,1)
+    ok(win.canPush(g3.boxes[0], -1, 0, g3) === false, '箱左推逆行入 ">" 单向格未拦截');
+    const g4 = win.buildGrid(['#####', '#@$>.#', '#####']); // 箱 (2,1)、'>' 单向格 (3,1)
+    ok(win.canPush(g4.boxes[0], 1, 0, g4) === true, '箱右推顺向入 ">" 单向格未放行');
+    const g5 = win.buildGrid(['#####', '#@~.#', '#####']); // 冰面 (2,1)
+    ok(g5.ice.length === 1 && g5.ice[0].x === 2 && g5.ice[0].y === 1, '冰面 "~" 未解析出 ice 坐标');
+    const g6 = win.buildGrid(['#####', '#@v.#', '#####']); // 'v' 单向格 (2,1)
+    ok(g6.arrows.length === 1 && g6.arrows[0].dx === 0 && g6.arrows[0].dy === 1, '"v" 未解析为向下箭头');
+    // 三档难度随时可切：对局进行中点选另一档应即时生效（2026-12-06 移除局中锁定，难度不再区分对局内外）；
+    // 以高亮类判定选中档（diffIndex 为顶层 let 不挂 window，黑盒经 DOM 断言）
+    win.startGame();
+    const diffBtns = frame.contentDocument.querySelectorAll('.diff-btn');
+    const beforeActive = Array.from(diffBtns).findIndex(b => b.classList.contains('active'));
+    diffBtns[2].click(); // 点当前档之外的大师档
+    const afterActive = Array.from(diffBtns).findIndex(b => b.classList.contains('active'));
+    ok(beforeActive !== 2 && afterActive === 2, '对局中切难度未生效（局中锁定残留）');
+    // 演示最佳解（klotski 同款交互）：按钮挂载 + 全链路 API 齐备 + findWalkPath 寻路语义
+    ok(frame.contentDocument.getElementById('demoBtn') !== null, '侧栏演示最佳解按钮缺失');
+    ok(typeof win.findWalkPath === 'function' && typeof win.expandSolution === 'function'
+        && typeof win.startDemo === 'function' && typeof win.stopDemo === 'function'
+        && typeof win.stepDemo === 'function', '演示最佳解 API 链路缺失');
+    // findWalkPath 第三参为障碍集（墙体+箱子，'x,y' 键）：U 形走廊可行走 5 格 + 外围一圈
+    // 闭环障碍 19 格——闭环围死走廊（目标 (9,9) 在圈外不可达，BFS 只探走廊 5 格即收敛，
+    // 不在无界网格上扩散）；走廊内唯一路径 = 两次右移 + 两次下移
+    const blockedRing = new Set([
+        '-1,-1', '0,-1', '1,-1', '2,-1', '3,-1',
+        '-1,0', '3,0',
+        '-1,1', '1,1', '3,1',
+        '-1,2', '0,2', '1,2', '3,2',
+        '-1,3', '0,3', '1,3', '2,3', '3,3'
+    ]);
+    const wp = win.findWalkPath(0, 0, 2, 2, blockedRing);
+    ok(wp && wp.length === 4 && wp[0].dx === 1 && wp[3].dy === 1, 'findWalkPath 绕障寻路步数/方向不符');
+    ok(win.findWalkPath(0, 0, 9, 9, blockedRing) === null, 'findWalkPath 不可达应返回 null');
     ok(typeof win.startGame === 'function', '主初始化 startGame 缺失');
-    return '键拼装 + 空档兜底 + 种子哈希 + 摆盘定位 + 推箱规则四例全对';
+    return '键拼装 + 空档兜底 + 种子哈希 + 摆盘定位 + 推箱规则四例 + 对局切难度 + 演示寻路全对';
 }
 
 /** S16 演出强度档位：fx.js 固定档门控 + arcadeFxLevel 持久化 + embed 子页广播静默跟随（顶层父页角色直调） */

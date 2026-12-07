@@ -6,7 +6,7 @@
   "fullscreen.js": "16f8d7409e7732844d0f86f7f0b4a59f6f295fd1",
   "fx.js": "d345aa2414300fde037a78d6438b01e1d3fd1743",
   "gamepad.js": "657cf24f913906613b36a2a24474550df80f1d02",
-  "index.js": "b27c6352b902c5adb5db9ff7caadb2ad00f21002",
+  "index.js": "de8c008325d239da9b9fd55ebaef3ab59e6ec685",
   "klotski.js": "ccf1e6fbe99a1a1c8a1164444dfe3aaae5bd5811",
   "pac.js": "3853a4e2c8a39a54dec4eff2e7b0b37d58eb2352",
   "pinball.js": "1e1b0a29ec2e49d1a0173a5051bb4f6e1418a3d9",
@@ -24,5 +24,5 @@
   "audio-snake.js": "7fcf15bdc005e9beb43a60bd3727d837290e41c9",
   "audio-tetris.js": "85d0e86e1132b3820a772bfeeffc14a8879622c4",
   "audio-sokoban.js": "60e87176bf6c699850b6059fc05f46e3904d073d",
-  "sokoban.js": "58c1203d5def887871d869114356f57b6c879b9d"
+  "sokoban.js": "eec8b3792f250ce0a6546c3d9e0e27f8b094008b"
 }

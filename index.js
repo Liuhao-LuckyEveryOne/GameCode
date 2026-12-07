@@ -64,7 +64,7 @@ KEYS.RESET_PREFIXES = ['arcade_ach_', 'arcade_save_', 'arcade_daily_', KEYS.PLAY
 // klotski 为最少步数（越小越好，0 表示无纪录），按 难度×布局 拆为 18 键
 // + 6 个旧版布局键（klotski.js readBest 进阶档回读对所有布局生效，
 // guowu/jinzai/binglin 三布局无旧版写路径、读出恒为 0，收录仅为忠实镜像防漏同步）
-// sokoban 为最少推数（越小越好，0 表示无纪录），按 难度×关卡 拆为 72 键（无旧版键）
+// sokoban 为最少推数（越小越好，0 表示无纪录），按 难度×关卡 拆为 108 键（无旧版键）
 const BEST_DEFS = [
     { id: 'snake', keys: ['snakeHighScore'], direction: 'high' },
     { id: 'tetris', keys: ['tetrisHighScore'], direction: 'high' },
@@ -99,6 +99,12 @@ const BEST_DEFS = [
             'sokobanBest_easy_16', 'sokobanBest_easy_17', 'sokobanBest_easy_18',
             'sokobanBest_easy_19', 'sokobanBest_easy_20', 'sokobanBest_easy_21',
             'sokobanBest_easy_22', 'sokobanBest_easy_23', 'sokobanBest_easy_24',
+            'sokobanBest_easy_25', 'sokobanBest_easy_26', 'sokobanBest_easy_27',
+            'sokobanBest_easy_28', 'sokobanBest_easy_29', 'sokobanBest_easy_30',
+            'sokobanBest_easy_31', 'sokobanBest_easy_32', 'sokobanBest_easy_33',
+            'sokobanBest_easy_34', 'sokobanBest_easy_35', 'sokobanBest_easy_36',
+            'sokobanBest_easy_37', 'sokobanBest_easy_38', 'sokobanBest_easy_39',
+            'sokobanBest_easy_40', 'sokobanBest_easy_41', 'sokobanBest_easy_42',
             'sokobanBest_normal_1', 'sokobanBest_normal_2', 'sokobanBest_normal_3',
             'sokobanBest_normal_4', 'sokobanBest_normal_5', 'sokobanBest_normal_6',
             'sokobanBest_normal_7', 'sokobanBest_normal_8', 'sokobanBest_normal_9',
@@ -107,6 +113,12 @@ const BEST_DEFS = [
             'sokobanBest_normal_16', 'sokobanBest_normal_17', 'sokobanBest_normal_18',
             'sokobanBest_normal_19', 'sokobanBest_normal_20', 'sokobanBest_normal_21',
             'sokobanBest_normal_22', 'sokobanBest_normal_23', 'sokobanBest_normal_24',
+            'sokobanBest_normal_25', 'sokobanBest_normal_26', 'sokobanBest_normal_27',
+            'sokobanBest_normal_28', 'sokobanBest_normal_29', 'sokobanBest_normal_30',
+            'sokobanBest_normal_31', 'sokobanBest_normal_32', 'sokobanBest_normal_33',
+            'sokobanBest_normal_34', 'sokobanBest_normal_35', 'sokobanBest_normal_36',
+            'sokobanBest_normal_37', 'sokobanBest_normal_38', 'sokobanBest_normal_39',
+            'sokobanBest_normal_40', 'sokobanBest_normal_41', 'sokobanBest_normal_42',
             'sokobanBest_hard_1', 'sokobanBest_hard_2', 'sokobanBest_hard_3',
             'sokobanBest_hard_4', 'sokobanBest_hard_5', 'sokobanBest_hard_6',
             'sokobanBest_hard_7', 'sokobanBest_hard_8', 'sokobanBest_hard_9',
@@ -114,7 +126,13 @@ const BEST_DEFS = [
             'sokobanBest_hard_13', 'sokobanBest_hard_14', 'sokobanBest_hard_15',
             'sokobanBest_hard_16', 'sokobanBest_hard_17', 'sokobanBest_hard_18',
             'sokobanBest_hard_19', 'sokobanBest_hard_20', 'sokobanBest_hard_21',
-            'sokobanBest_hard_22', 'sokobanBest_hard_23', 'sokobanBest_hard_24'
+            'sokobanBest_hard_22', 'sokobanBest_hard_23', 'sokobanBest_hard_24',
+            'sokobanBest_hard_25', 'sokobanBest_hard_26', 'sokobanBest_hard_27',
+            'sokobanBest_hard_28', 'sokobanBest_hard_29', 'sokobanBest_hard_30',
+            'sokobanBest_hard_31', 'sokobanBest_hard_32', 'sokobanBest_hard_33',
+            'sokobanBest_hard_34', 'sokobanBest_hard_35', 'sokobanBest_hard_36',
+            'sokobanBest_hard_37', 'sokobanBest_hard_38', 'sokobanBest_hard_39',
+            'sokobanBest_hard_40', 'sokobanBest_hard_41', 'sokobanBest_hard_42'
         ]
     }
 ];
@@ -174,7 +192,7 @@ function escapeHtml(s) {
  *  photos 为殿堂相片墙的展示用精简拷贝，五元组 [id, 名称, emoji 示意图, 稀有度, 描述]，
  *  id 与各游戏 ACHIEVEMENTS 定义表一一对应（snake.js/tetris.js/pac.js/bee.js/
  *  pinball.js/klotski.js/1024.js/sokoban.js），游戏侧增删成就时须同步本表；
- *  成就数量：snake/pac/pinball/klotski/1024/sokoban 各 8 条，tetris 11 条，bee 10 条，全站共 69 条 */
+ *  成就数量：snake/pac/pinball/klotski/1024 各 8 条，tetris 11 条，bee 10 条，sokoban 13 条，全站共 74 条 */
 const ACH_DEFS = [
     {
         id: 'snake', key: 'arcade_ach_snake', name: '贪吃蛇', photos: [
@@ -272,9 +290,14 @@ const ACH_DEFS = [
             ['sb_rank_s', '巧手调度', '🏅', 'epic', '任意关卡以 S 级评级通关'],
             ['sb_no_undo', '一步到位', '🧲', 'common', '全程不使用撤销通关任意关卡'],
             ['sb_no_hint', '心中有图', '🧭', 'rare', '全程不使用提示通关任意关卡'],
+            ['sb_combo_9', '风驰电掣', '🚂', 'rare', '单次连推达到 9 箱'],
             ['sb_rank_s_6', '金牌仓管', '⭐', 'epic', '累计 6 次 S 级评级通关'],
+            ['sb_rank_s_12', '评级收割机', '🌟', 'epic', '累计 12 次 S 级评级通关'],
             ['sb_daily_3', '日日开工', '🗓️', 'epic', '累计完成 3 天每日一题'],
-            ['sb_wins_72', '大厅总管', '🏰', 'legendary', '全部 72 个难度×关卡均已通关']
+            ['sb_daily_7', '全勤标兵', '📅', 'epic', '累计完成 7 天每日一题'],
+            ['sb_hard_all', '大师全管', '👑', 'legendary', '大师难度全部 36 关均已通关'],
+            ['sb_all_rank_s', '完美主义者', '💎', 'legendary', '任意难度集齐全部 36 关 S 级评级'],
+            ['sb_wins_108', '大厅总管', '🏰', 'legendary', '全部 108 个难度×关卡均已通关']
         ]
     }
 ];

@@ -3,7 +3,7 @@
      贪吃蛇游戏页
      结构：左上角成就墙入口 → 右上角固定按钮（音效开关 / 全屏）→ 标题 →
           主布局（游戏容器：500×500 画布 + 开始/暂停/结束三块遮罩 +
-          右侧 STATS 记分面板 + KEYS 键位说明栏）
+          右侧辅助说明栏（宽随内容自适应、三面板等宽对齐，高与棋盘外框 506 对齐：STATS / DIFFICULTY / KEYS 三行纵排均布））
      脚本：arcade-common.js 安全存储公共库 / audio.js 公共音效库 / fx.js 画布与特效库 /
           fullscreen.js 全屏控制 / ach-common.js 共享成就系统 / snap-common.js 进度快照管线 /
           pause-common.js 共享暂停逻辑 / audio-snake.js 贪吃蛇音效包 / gamepad.js 手柄支持 /
@@ -28,6 +28,11 @@
             --neon-blue: #35e0ff;
             --neon-yellow: #ffd23e;
             --text: #e8ffe8;
+            /* ---- 全厅统一排版 token：面板圆角/按钮圆角/面板边框/面板内边距（与推箱子样板页同规格） ---- */
+            --panel-radius: 6px;
+            --btn-radius: 4px;
+            --panel-border-c: rgba(57, 255, 106, 0.35);
+            --panel-pad: 10px;
         /* ---- 成就墙皮肤主题映射（Wave2 收编）：本页仅留取值行，规则本体统一在 ach-trigger.css 收编层，取值与原页内皮肤逐字一致 ---- */
         --ach-accent: 57, 255, 106; /* 主题色 RGB 三元组：面板描边/辉光、关闭键、脚注、副标题 */
         --ach-sec: 57, 255, 106; /* 次主题色 RGB 三元组：计数文本 */
@@ -187,11 +192,11 @@
             text-shadow: 0 0 16px rgba(57, 255, 106, 0.7);
             margin: 0 0 18px;
         }
-        /* ---------- 主布局：左侧游戏容器 + 右侧键位说明栏 ---------- */
+        /* ---------- 主布局：左侧游戏容器 + 右侧辅助说明栏 ---------- */
         .layout {
             display: flex;
             gap: 18px;
-            align-items: flex-start; /* 侧栏顶边与游戏区外框顶边对齐，底边按内容自然收尾 */
+            align-items: flex-start; /* 侧栏宽随内容（三面板等宽对齐）、高与游戏区外框 506 对齐，顶/底边严格对齐（全厅统一样板） */
         }
         /* ---------- 游戏容器（遮罩层相对其定位） ---------- */
         #gameContainer { position: relative; }
@@ -232,8 +237,8 @@
             text-align: center;
             background-color: var(--panel);
             padding: 22px;
-            border-radius: 10px;
-            border: 1px solid rgba(57, 255, 106, 0.4);
+            border-radius: var(--panel-radius);
+            border: 1px solid var(--panel-border-c);
             box-shadow: 0 0 24px rgba(57, 255, 106, 0.25);
             animation: panelIn 0.3s ease-out; /* 面板入场：display 切换时自动重播 */
         }
@@ -252,7 +257,7 @@
         /* 遮罩标题：主题绿色 + 霓虹光晕 */
         h2 { margin: 0 0 10px; font-size: 20px; letter-spacing: 4px; color: var(--neon-green); text-shadow: 0 0 12px rgba(57, 255, 106, 0.6); }
         p { margin: 6px 0; font-size: 14px; color: #b8b8d8; }
-        /* ---------- 开始面板美化：英文副题 / 提示信息块 / 难度标签 ---------- */
+        /* ---------- 开始面板美化：英文副题 / 提示信息块（难度选择已迁至右侧侧栏） ---------- */
         #startScreen h2 { margin-bottom: 6px; }
         .start-sub {
             margin: 0 0 10px;
@@ -300,12 +305,6 @@
             color: var(--neon-green);
             font-size: 11px;
         }
-        .diff-label {
-            margin: 12px 0 0;
-            font-size: 11px;
-            letter-spacing: 2px;
-            color: #8a8ab0;
-        }
         #newRecord {
             color: var(--neon-pink);
             font-weight: bold;
@@ -320,7 +319,7 @@
             color: #0a140a;
             background-color: var(--neon-green);
             border: none;
-            border-radius: 5px;
+            border-radius: var(--btn-radius);
             margin-top: 12px;
             letter-spacing: 2px;
             box-shadow: 0 0 12px rgba(57, 255, 106, 0.45);
@@ -330,18 +329,20 @@
             filter: brightness(1.15);
             box-shadow: 0 0 20px rgba(57, 255, 106, 0.7);
         }
-        /* ---------- 难度选择：data-speed 为蛇速（ms/tick），data-points 为每个食物得分 ---------- */
+        /* ---------- 难度选择：data-speed 为蛇速（ms/tick），data-points 为每个食物得分 ----------
+           难度组自开始遮罩迁入右侧侧栏（与推箱子/华容道样板同款常驻可见），竖排网格按钮加高至样板规格；
+           margin-top 清零：面板内不需要全局 button 为遮罩流式布局预留的顶部间距 */
         #difficultySelect {
             display: flex;
-            gap: 8px;
-            justify-content: center;
-            margin-top: 12px;
+            flex-direction: column;
+            gap: 5px;
         }
         .difficulty-btn {
             background-color: #2a2a4a;
             color: #b8b8d8;
-            padding: 8px 16px;
+            padding: 10px 14px;
             font-size: 10px;
+            margin-top: 0;
             box-shadow: none;
         }
         .difficulty-btn:hover {
@@ -357,21 +358,30 @@
         .difficulty-btn.active:hover {
             box-shadow: 0 0 18px rgba(53, 224, 255, 0.7);
         }
-        /* ---------- 右侧键位说明栏：仿俄罗斯方块页 KEYS 面板（绿色主题） ---------- */
+        /* ---------- 右侧辅助说明栏（绿色主题）：宽随内容自适应（三面板等宽对齐），高与棋盘外框对齐，STATS / DIFFICULTY / KEYS 三行纵排均布 ----------
+           宽随内容自适应（max-content，由最长 KEYS 键位行决定），min-width 260 兜底留出呼吸冗余（按展示效果取值）；
+           高 = 画布 500 + 3px 边框×2 = 506；行间隙由 space-between 在剩余空间内均匀分配（全厅统一样板） */
         .side-panel {
             display: flex;
             flex-direction: column;
-            gap: 12px;
-            width: 190px;
+            justify-content: space-between;
+            gap: 10px;
+            width: max-content;
+            min-width: 260px; /* 内容首选宽 206，按展示效果取值：230 时最长 KEYS 行零余量贴边，260 后难度按钮 238px 匀称（四档截图目测优选） */
+            height: 506px;
+        }
+        /* 行面板按内容比例弹性吸收侧栏剩余高度：行间隙不再随内容量摊大成宽缝，统一收敛到 gap 10px 的精致间隔 */
+        .side-panel > * {
+            flex-grow: 1;
         }
         .panel-box {
             background: rgba(18, 42, 18, 0.85);
-            border: 1px solid rgba(57, 255, 106, 0.3);
-            border-radius: 8px;
-            padding: 12px;
+            border: 1px solid var(--panel-border-c);
+            border-radius: var(--panel-radius);
+            padding: var(--panel-pad);
         }
         .panel-box h3 {
-            margin: 0 0 8px;
+            margin: 0 0 6px;
             font-family: 'Press Start 2P', monospace;
             font-size: 10px;
             color: var(--neon-green);
@@ -382,14 +392,24 @@
             justify-content: space-between;
             align-items: center;
             margin: 5px 0;
-            font-size: 12px;
+            font-size: 13px; /* 样板规格：统计行 13px，与推箱子/华容道页一致 */
         }
         .stat-row .label { color: #8a8ab0; }
         .stat-row .value {
             font-family: 'Press Start 2P', monospace;
             font-size: 10px;
+            min-width: 7ch; /* 预留 7 位数字宽度：分数/最高分增长时值域有冗余，面板不随数值位数变宽抖动 */
+            text-align: right; /* 值右对齐：位数不足时数字仍贴右缘成列，不随位数左飘 */
         }
-        .keys p { margin: 4px 0; font-size: 12px; color: #b8b8d8; }
+        /* 键位说明：本页条目较多（7 条），按内容量改单列自然排布，
+           行距由网格间隙承担、条目自身 margin 清零，行高随内容自然撑起 */
+        .keys {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 4px 12px;
+            align-content: start;
+        }
+        .keys p { margin: 0; font-size: 12px; line-height: 1.25; color: #b8b8d8; }
         .keys b { color: var(--neon-green); font-weight: normal; }
         /* 触屏点击优化：按钮/链接启用 manipulation，消除双击缩放判定带来的点击延迟 */
         button, a { touch-action: manipulation; }
@@ -410,7 +430,7 @@
         <div id="gameContainer">
             <!-- 游戏主画布：500×500，snake.js 在其上绘制棋盘、蛇与食物 -->
             <canvas id="gameCanvas" width="500" height="500"></canvas>
-            <!-- 开始遮罩：默认显示，含难度选择（无敌/简单/中等/困难）与开始按钮 -->
+            <!-- 开始遮罩：默认显示，难度选择已迁至右侧辅助说明栏（DIFFICULTY 面板，全厅统一样板），此处仅保留玩法提示与开始按钮 -->
             <div id="startScreen">
                 <h2>贪吃蛇</h2>
                 <p class="start-sub">SNAKE</p>
@@ -420,14 +440,6 @@
                     <div class="tips-row rule">3 秒内连续进食触发 COMBO，连击越高单颗得分加成越多</div>
                     <div class="tips-row rule">每吃 5 个食物提速一档（STATS 面板显示当前速度等级）</div>
                     <div class="tips-row rule">撞墙或咬到自己即结束</div>
-                </div>
-                <p class="diff-label">选择难度</p>
-                <div id="difficultySelect">
-                    <!-- 无敌难度：游玩参数与简单档一致（最宽松），额外开启无敌模式（撞墙环绕穿墙、撞自身直接穿过） -->
-                    <button class="difficulty-btn" data-speed="200" data-points="5" data-invincible="1">无敌</button>
-                    <button class="difficulty-btn" data-speed="200" data-points="5">简单</button>
-                    <button class="difficulty-btn active" data-speed="150" data-points="10">中等</button>
-                    <button class="difficulty-btn" data-speed="100" data-points="20">困难</button>
                 </div>
                 <button id="btnStart">开始游戏</button>
             </div>
@@ -446,7 +458,7 @@
                 <button id="btnRestart">重新开始</button>
             </div>
         </div>
-        <!-- 侧边信息栏：STATS 记分面板（snake.js 按 id 实时刷新）+ KEYS 键位面板 -->
+        <!-- 右侧辅助说明栏：宽随内容自适应（三面板等宽对齐）、高与棋盘外框 506 对齐，STATS / DIFFICULTY / KEYS 三行纵排 space-between 均布 -->
         <div class="side-panel">
             <div class="panel-box">
                 <h3>STATS</h3>
@@ -456,6 +468,18 @@
                 <div class="stat-row"><span class="label">最高</span><span class="value" id="highScore">HI 0</span></div>
                 <!-- 每日挑战目标（2026-11-04 新增）：当日由日期哈希生成的目标长度，snake.js 实时刷新 -->
                 <div class="stat-row"><span class="label">今日</span><span class="value" id="dailyGoal">--</span></div>
+            </div>
+            <!-- 难度面板：难度组自开始遮罩迁入侧栏（与推箱子/华容道样板同款常驻可见），
+                 按钮 DOM 顺序/数量/class/data-* 保持原样，JS 经 #difficultySelect 容器按 id 绑定不受迁移影响 -->
+            <div class="panel-box diff-panel">
+                <h3>DIFFICULTY</h3>
+                <div id="difficultySelect">
+                    <!-- 无敌难度：游玩参数与简单档一致（最宽松），额外开启无敌模式（撞墙环绕穿墙、撞自身直接穿过） -->
+                    <button class="difficulty-btn" data-speed="200" data-points="5" data-invincible="1">无敌</button>
+                    <button class="difficulty-btn" data-speed="200" data-points="5">简单</button>
+                    <button class="difficulty-btn active" data-speed="150" data-points="10">中等</button>
+                    <button class="difficulty-btn" data-speed="100" data-points="20">困难</button>
+                </div>
             </div>
             <div class="panel-box keys">
                 <h3>KEYS</h3>
